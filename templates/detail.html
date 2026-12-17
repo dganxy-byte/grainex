@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ listing['culture'] }} {{ listing['volume'] }} — GrainEX{% endblock %}
+{% block content %}
+<div style="margin-top:24px"><a href="/">← Назад к витрине</a></div>
+<article class="detail-card">
+  <span class="culture-badge">{{ listing['culture'] }}</span>
+  <h1 style="margin-top:14px">{{ listing['volume'] }} — {{ listing['culture'] }}</h1>
+  <div class="card-meta">🏢 {{ listing['company'] }} · 📍 {{ listing['region'] }} · 👁️ {{ listing['views'] }} просмотров</div>
+  <div class="detail-grid">
+    <div class="detail-item"><div class="label">Объём</div><div class="value">{{ listing['volume'] }}</div></div>
+    <div class="detail-item"><div class="label">Цена</div><div class="value" style="color:#003f82">{{ listing['price'] }}</div></div>
+    {% if listing['grade'] %}<div class="detail-item"><div class="label">Класс</div><div class="value">{{ listing['grade'] }}</div></div>{% endif %}
+    {% if listing['moisture'] %}<div class="detail-item"><div class="label">Влажность</div><div class="value">{{ listing['moisture'] }}</div></div>{% endif %}
+  </div>
+  {% if listing['description'] %}
+    <h3 style="margin:0 0 8px">Описание</h3>
+    <div class="detail-description">{{ listing['description'] }}</div>
+  {% endif %}
+  <div class="contact-box">
+    <div class="label">Контакт для связи</div>
+    <div class="value">{{ listing['contact'] }}</div>
+  </div>
+  <div style="margin-top:24px;padding-top:24px;border-top:1px solid #e5e7eb;display:flex;gap:10px">
+    <a href="{{ url_for('add_client_from_listing', listing_id=listing['id']) }}" class="btn btn-primary" style="background:#059669">👥 Добавить в CRM</a>
+    {% if current_user and current_user['id'] == listing['user_id'] %}
+      <a href="{{ url_for('edit_listing', listing_id=listing['id']) }}" class="btn btn-warning">✏️ Редактировать</a>
+      <a href="{{ url_for('delete_listing', listing_id=listing['id']) }}" onclick="return confirm('Удалить?');" class="btn btn-danger">🗑️ Удалить</a>
+    {% endif %}
+  </div>
+</article>
+{% endblock %}

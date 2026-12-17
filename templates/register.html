@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Регистрация — GrainEX{% endblock %}
+{% block content %}
+<div class="form-card">
+  <h1>Регистрация</h1>
+  <form method="post">
+    <label>Компания</label><input name="company" required>
+    <label>Страна</label><input name="country" required>
+    <label>Email</label><input name="email" type="email" required>
+    <label>Пароль</label><input name="password" type="password" required minlength="6">
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Создать аккаунт</button>
+      <a href="/login" class="btn btn-outline">Войти</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

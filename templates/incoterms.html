@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Инкотермс 2020 — GrainEX{% endblock %}
+{% block content %}
+<div style="margin-top:32px"></div>
+<h1>Справочник Инкотермс 2020</h1>
+<p style="color:var(--muted); margin-bottom: 32px;">Базисные условия поставки, определяющие обязанности продавца и покупателя по доставке товара. Красным выделен момент перехода риска случайной гибели товара.</p>
+
+<h2 style="border-bottom: 2px solid var(--accent); padding-bottom: 8px; display:inline-block">🚛 Для любого вида транспорта</h2>
+<div class="incoterms-grid" style="margin-top: 20px;">
+  <div class="term-card"><h4>EXW — Ex Works</h4><p>Продавец считается выполнившим обязательства, когда предоставил товар в распоряжение покупателя на своем предприятии (складе).</p><div class="risk"><strong>Риск переходит:</strong> на складе продавца.</div></div>
+  <div class="term-card"><h4>FCA — Free Carrier</h4><p>Продавец передает товар, прошедший таможенную очистку, указанному покупателем перевозчику.</p><div class="risk"><strong>Риск переходит:</strong> при передаче перевозчику.</div></div>
+  <div class="term-card"><h4>CPT — Carriage Paid To</h4><p>Продавец оплачивает перевозку до указанного места назначения, но риск переходит раньше.</p><div class="risk"><strong>Риск переходит:</strong> при передаче первому перевозчику.</div></div>
+  <div class="term-card"><h4>CIP — Carriage & Insurance Paid To</h4><p>То же, что CPT, но продавец также оплачивает страхование груза (покрытие до 110% стоимости).</p><div class="risk"><strong>Риск переходит:</strong> при передаче первому перевозчику.</div></div>
+  <div class="term-card"><h4>DAP — Delivered at Place</h4><p>Продавец доставляет товар в указанное место, готовым к выгрузке. Пошлины оплачивает покупатель.</p><div class="risk"><strong>Риск переходит:</strong> в месте назначения (до разгрузки).</div></div>
+  <div class="term-card"><h4>DPU — Delivered at Place Unloaded</h4><p>Продавец доставляет и разгружает товар в указанном месте. (Заменил DAT в 2020 году).</p><div class="risk"><strong>Риск переходит:</strong> после разгрузки в месте назначения.</div></div>
+  <div class="term-card"><h4>DDP — Delivered Duty Paid</h4><p>Максимальные обязательства продавца. Продавец несет все расходы, включая импортные пошлины и налоги.</p><div class="risk"><strong>Риск переходит:</strong> в месте назначения (без разгрузки).</div></div>
+</div>
+
+<h2 style="border-bottom: 2px solid #0b6bcb; padding-bottom: 8px; display:inline-block; margin-top:20px">🚢 Для морского и внутреннего водного транспорта</h2>
+<div class="incoterms-grid" style="margin-top: 20px;">
+  <div class="term-card"><h4>FAS — Free Alongside Ship</h4><p>Продавец размещает товар вдоль борта судна в порту отправки.</p><div class="risk"><strong>Риск переходит:</strong> вдоль борта судна.</div></div>
+  <div class="term-card"><h4>FOB — Free On Board</h4><p>Самый популярный термин. Продавец доставляет товар на борт судна, указанного покупателем.</p><div class="risk"><strong>Риск переходит:</strong> когда груз на борту судна.</div></div>
+  <div class="term-card"><h4>CFR — Cost and Freight</h4><p>Продавец оплачивает фрахт до порта назначения, но риск переходит раньше (при погрузке).</p><div class="risk"><strong>Риск переходит:</strong> когда груз на борту в порту отправки.</div></div>
+  <div class="term-card"><h4>CIF — Cost, Insurance and Freight</h4><p>То же, что CFR, но продавец дополнительно оплачивает морское страхование груза.</p><div class="risk"><strong>Риск переходит:</strong> когда груз на борту в порту отправки.</div></div>
+</div>
+{% endblock %}

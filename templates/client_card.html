@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ client['name'] }} — GrainEX{% endblock %}
+{% block content %}
+<div style="margin-top:24px"><a href="/crm">← Назад к CRM</a></div>
+<div class="detail-card" style="margin-top:16px;">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
+    <div>
+      <h1 style="margin:0 0 8px;">{{ client['name'] }}</h1>
+      <div class="card-meta" style="font-size:16px; margin-bottom:12px;">🏢 <strong>{{ client['company'] or '—' }}</strong></div>
+    </div>
+    <div>
+      {% if client['status'] == 'new' %}<span class="chip" style="background:#e0f2fe; color:#0284c7; font-size:13px; padding:4px 10px;">Новый</span>
+      {% elif client['status'] == 'in_progress' %}<span class="chip" style="background:#fef3c7; color:#d97706; font-size:13px; padding:4px 10px;">В работе</span>
+      {% elif client['status'] == 'callback' %}<span class="chip" style="background:#f3e8ff; color:#9333ea; font-size:13px; padding:4px 10px;">Перезвонить</span>
+      {% elif client['status'] == 'failed' %}<span class="chip" style="background:#fee2e2; color:#dc2626; font-size:13px; padding:4px 10px;">Не договорились</span>
+      {% else %}<span class="chip" style="background:#d1fae5; color:#059669; font-size:13px; padding:4px 10px;">Договорились</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <div class="detail-item">
+      <div class="label">Телефон</div>
+      <div class="value"><a href="tel:{{ client['phone'] }}">{{ client['phone'] or '—' }}</a></div>
+    </div>
+    <div class="detail-item">
+      <div class="label">Email</div>
+      <div class="value" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+        <a href="mailto:{{ client['email'] }}" style="word-break: break-all;">{{ client['email'] or '—' }}</a>
+        {% if client['email'] %}
+        <a href="mailto:{{ client['email'] }}" target="_blank" class="btn btn-primary btn-sm" style="padding: 4px 10px; font-size: 12px; white-space: nowrap; border-radius: 6px;">Отправить КП</a>
+        {% endif %}
+      </div>
+    </div>
+    <div class="detail-item">
+      <div class="label">Добавлен</div>
+      <div class="value">{{ client['created_at'][:10] }}</div>
+    </div>
+  </div>
+
+  <h3 style="margin-top:32px; margin-bottom:8px;">Этап сделки</h3>
+  <div class="stepper">
+      <a href="/crm/update_deal_stage/{{ client['id'] }}/lead" class="step {% if client['deal_stage'] == 'lead' %}active{% elif client['deal_stage'] in ['negotiation', 'contract', 'shipping', 'closed'] %}completed{% endif %}"><div class="step-circle">1</div><div class="step-label">Лид</div></a>
+      <a href="/crm/update_deal_stage/{{ client['id'] }}/negotiation" class="step {% if client['deal_stage'] == 'negotiation' %}active{% elif client['deal_stage'] in ['contract', 'shipping', 'closed'] %}completed{% endif %}"><div class="step-circle">2</div><div class="step-label">Переговоры</div></a>
+      <a href="/crm/update_deal_stage/{{ client['id'] }}/contract" class="step {% if client['deal_stage'] == 'contract' %}active{% elif client['deal_stage'] in ['shipping', 'closed'] %}completed{% endif %}"><div class="step-circle">3</div><div class="step-label">Договор</div></a>
+      <a href="/crm/update_deal_stage/{{ client['id'] }}/shipping" class="step {% if client['deal_stage'] == 'shipping' %}active{% elif client['deal_stage'] == 'closed' %}completed{% endif %}"><div class="step-circle">4</div><div class="step-label">Отгрузка</div></a>
+      <a href="/crm/update_deal_stage/{{ client['id'] }}/closed" class="step {% if client['deal_stage'] == 'closed' %}active{% endif %}"><div class="step-circle">5</div><div class="step-label">Закрыто</div></a>
+  </div>
+
+  <h3 style="margin-top:24px; margin-bottom:8px;">Заметки</h3>
+  <div class="detail-description" style="min-height:80px;">{{ client['notes'] or '—' }}</div>
+
+  <div style="margin-top:24px; padding-top:24px; border-top:1px solid #e5e7eb; display:flex; gap:10px;">
+    <a href="/crm/edit_client/{{ client['id'] }}" class="btn btn-warning">✏️ Редактировать</a>
+    <a href="/crm/delete_client/{{ client['id'] }}" onclick="return confirm('Удалить?');" class="btn btn-outline" style="color: var(--muted); border-color: var(--line);">🗑️ Удалить</a>
+  </div>
+</div>
+{% endblock %}

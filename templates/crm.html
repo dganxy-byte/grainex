@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}CRM — GrainEX{% endblock %}
+{% block content %}
+<div style="margin-top:40px"></div>
+<div class="section-head" style="margin-top:0">
+  <div><h1 style="margin:0 0 4px">CRM Система</h1><span class="count">Всего контактов: {{ clients|length }}</span></div>
+  <a href="/crm/add_client" class="btn btn-primary">+ Добавить клиента</a>
+</div>
+{% if clients %}
+<div class="table-card">
+  <table>
+    <thead><tr><th>Имя</th><th>Компания</th><th>Телефон</th><th>Этап сделки</th><th>Статус связи</th><th class="td-actions">Действия</th></tr></thead>
+    <tbody>
+      {% for c in clients %}
+      <tr>
+        <td><a href="/crm/client/{{ c['id'] }}"><strong>{{ c['name'] }}</strong></a></td>
+        <td>{{ c['company'] or '—' }}</td>
+        <td>{{ c['phone'] or '—' }}</td>
+        <td>
+          {% if c['deal_stage'] == 'lead' %}<span class="stage-badge stage-lead">Лид</span>
+          {% elif c['deal_stage'] == 'negotiation' %}<span class="stage-badge stage-negotiation">Переговоры</span>
+          {% elif c['deal_stage'] == 'contract' %}<span class="stage-badge stage-contract">Договор</span>
+          {% elif c['deal_stage'] == 'shipping' %}<span class="stage-badge stage-shipping">Отгрузка</span>
+          {% else %}<span class="stage-badge stage-closed">Закрыто</span>{% endif %}
+        </td>
+        <td>
+          <form method="POST" action="/crm/update_client_status/{{ c['id'] }}" style="margin:0;">
+            <select name="status" class="status-select status-{{ c['status'] }}" onchange="this.form.submit()">
+              <option value="new" {% if c['status'] == 'new' %}selected{% endif %}>Новый</option>
+              <option value="in_progress" {% if c['status'] == 'in_progress' %}selected{% endif %}>В работе</option>
+              <option value="callback" {% if c['status'] == 'callback' %}selected{% endif %}>Перезвонить</option>
+              <option value="failed" {% if c['status'] == 'failed' %}selected{% endif %}>Не договорились</option>
+            </select>
+          </form>
+        </td>
+        <td class="td-actions">
+          <a href="/crm/client/{{ c['id'] }}" class="btn btn-outline btn-sm" style="margin-right:5px;">Открыть</a>
+          <a href="/crm/delete_client/{{ c['id'] }}" onclick="return confirm('Удалить?');" class="btn btn-outline btn-sm" style="color: var(--muted);">🗑️</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <div class="empty"><div class="empty-icon">👥</div><h3>Пока нет клиентов</h3></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Справочник экспортера — GrainEX{% endblock %}
+{% block content %}
+<div style="margin-top:40px"></div>
+<div class="section-head" style="margin-top:0">
+  <div>
+    <h1 style="margin:0 0 4px">Справочник экспортера</h1>
+    <p style="color:var(--muted); margin:0;">Полезные документы, шаблоны контрактов и инструкции по оформлению сделок.</p>
+  </div>
+</div>
+
+{% if documents %}
+  <div class="grid">
+    {% for d in documents %}
+      <article class="listing-card" style="border-left: 4px solid var(--accent);">
+        <div class="card-top">
+          <span class="culture-badge" style="background:#fef3c7; color:#92400e;">📄 Документ</span>
+        </div>
+        <h3 class="card-title">{{ d['title'] }}</h3>
+        <div class="card-meta" style="margin-bottom:12px;">{{ d['description'] or '' }}</div>
+        <div class="card-meta" style="font-size:12px;">Загружен: {{ d['uploaded_at'][:10] }}</div>
+        
+        <div class="card-actions">
+          {% if current_user %}
+            <a href="/download/{{ d['filename'] }}" class="btn btn-primary btn-sm" style="width:100%;">⬇️ Скачать</a>
+          {% else %}
+            <a href="/register" class="btn btn-primary btn-sm" style="width:100%; background:#059669;">🔒 Войти и скачать</a>
+          {% endif %}
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="empty">
+    <div class="empty-icon">📁</div>
+    <h3>Пока нет документов</h3>
+    <p>Справочник пока пуст. Загляните позже.</p>
+  </div>
+{% endif %}
+{% endblock %}

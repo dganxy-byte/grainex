@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Редактирование — GrainEX{% endblock %}
+{% block content %}
+<div class="form-card">
+  <h1>Редактирование</h1>
+  <form method="post">
+    <div class="form-row">
+      <div><label>Культура</label><select name="culture">{% for c in ['Пшеница','Кукуруза','Ячмень','Подсолнечник','Овёс','Рожь'] %}<option value="{{ c }}" {% if listing['culture'] == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+      <div><label>Класс</label><input name="grade" value="{{ listing['grade'] or '' }}"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Влажность</label><input name="moisture" value="{{ listing['moisture'] or '' }}"></div>
+      <div><label>Объём</label><input name="volume" required value="{{ listing['volume'] }}"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Цена</label><input name="price" required value="{{ listing['price'] }}"></div>
+      <div><label>Регион</label><input name="region" required value="{{ listing['region'] }}"></div>
+    </div>
+    <label>Описание</label><textarea name="description">{{ listing['description'] or '' }}</textarea>
+    <label>Контакт</label><input name="contact" required value="{{ listing['contact'] }}">
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Сохранить</button>
+      <a href="/dashboard" class="btn btn-outline">Отмена</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

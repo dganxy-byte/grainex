@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{% if lang == 'en' %}Market — GrainEX{% else %}Витрина — GrainEX{% endif %}{% endblock %}
+{% block content %}
+<section class="hero">
+  <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 2px; opacity: 0.85; margin-top: 16px; margin-bottom: 8px; font-weight: 600; position: relative;">
+    {% if lang == 'en' %}Ecosystem for grain trading{% else %}Экосистема для торговли зерном{% endif %}
+  </div>
+  <h1 style="margin-top: 0;">{% if lang == 'en' %}Find a buyer or seller{% else %}Найдите покупателя или продавца{% endif %}</h1>
+  <p>{% if lang == 'en' %}Thousands of active lots from verified companies. Direct contacts.{% else %}Тысячи актуальных лотов от проверенных компаний. Прямые контакты.{% endif %}</p>
+  <form method="get" class="hero-search">
+    <select name="culture">
+      <option value="">{% if lang == 'en' %}All crops{% else %}Все культуры{% endif %}</option>
+      {% for c in ['Пшеница','Кукуруза','Ячмень','Подсолнечник','Овёс','Рожь'] %}
+        <option value="{{ c }}" {% if current_filter == c %}selected{% endif %}>{{ c }}</option>
+      {% endfor %}
+    </select>
+    <input name="q" placeholder="{% if lang == 'en' %}Region or company…{% else %}Регион или компания…{% endif %}" value="{{ search_q }}">
+    <button type="submit">{% if lang == 'en' %}Search{% else %}Найти{% endif %}</button>
+  </form>
+</section>
+{% if not current_user %}
+<div style="background:#e0f2fe; border:1px solid #bfdbfe; border-radius:12px; padding:20px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:15px;">
+  <div>
+    <h3 style="margin:0 0 6px; color:#003f82; font-size:18px;">{% if lang == 'en' %}Free Built-in CRM!{% else %}Встроенная CRM бесплатно!{% endif %}</h3>
+    <p style="margin:0; color:#334155; font-size:14px;">{% if lang == 'en' %}Register to get access to personal client management.{% else %}Зарегистрируйтесь, чтобы получить доступ к личной базе клиентов.{% endif %}</p>
+  </div>
+  <a href="/register" class="btn btn-primary" style="white-space:nowrap;">{% if lang == 'en' %}Try for free{% else %}Попробовать бесплатно{% endif %}</a>
+</div>
+{% endif %}
+<div class="market-widget">
+  <div class="market-card">
+    <div class="market-header"><h3>💱 {% if lang == 'en' %}Currency Rates{% else %}Курсы валют{% endif %}</h3><span class="market-date">{% if lang == 'en' %}Today: {% else %}Сегодня: {% endif %}{{ today }}</span></div>
+    <div class="market-list">{% for c in currencies %}<div class="market-item"><span class="name">{{ c['name'] }}</span><span><span class="price-val">{{ c['price'] }}</span><span class="change {{ c['trend'] }}">{{ c['change_val'] }}</span></span></div>{% endfor %}</div>
+  </div>
+  <div class="market-card">
+    <div class="market-header"><h3>🌾 {% if lang == 'en' %}Grain Price Indices{% else %}Индексы цен на зерно{% endif %}</h3><span class="market-date">{% if lang == 'en' %}Export (FOB){% else %}Экспорт (FOB){% endif %}</span></div>
+    <div class="market-list">{% for g in grains %}<div class="market-item"><span class="name">{{ g['name'] }}</span><span><span class="price-val">{{ g['price'] }}</span><span class="change {{ g['trend'] }}">{{ g['change_val'] }}</span></span></div>{% endfor %}</div>
+  </div>
+</div>
+<div class="section-head">
+  <h2>{% if current_filter or search_q %}{% if lang == 'en' %}Search Results{% else %}Результаты поиска{% endif %}{% else %}{% if lang == 'en' %}Current Offers{% else %}Актуальные предложения{% endif %}{% endif %}</h2>
+  <span class="count">{% if lang == 'en' %}Found: {% else %}Найдено: {% endif %}{{ listings|length }}</span>
+</div>
+{% if listings %}
+  <div class="grid">
+    {% for l in listings %}
+      <article class="listing-card">
+        <div class="card-top"><span class="culture-badge">{{ l['culture'] }}</span></div>
+        <h3 class="card-title"><a href="{{ url_for('listing_detail', listing_id=l['id']) }}">{{ l['volume'] }} — {{ l['culture'] }}</a></h3>
+        {% if l['grade'] or l['moisture'] %}<div class="chips">{% if l['grade'] %}<span class="chip gold">Класс: {{ l['grade'] }}</span>{% endif %}{% if l['moisture'] %}<span class="chip blue">Влажность: {{ l['moisture'] }}</span>{% endif %}</div>{% endif %}
+        <div class="card-meta">📍 {{ l['region'] }}</div><div class="card-meta">🏢 {{ l['company'] }}</div>
+        <div class="price-row"><span class="price">{{ l['price'] }}</span><span class="views-count">👁️ {{ l['views'] }}</span></div>
+        <div class="card-actions">
+          <a href="{{ url_for('listing_detail', listing_id=l['id']) }}" class="btn btn-outline btn-sm">{% if lang == 'en' %}Details{% else %}Подробнее{% endif %}</a>
+          <a href="tel:{{ l['contact'] }}" class="btn btn-primary btn-sm">📞 {% if lang == 'en' %}Contact{% else %}Связаться{% endif %}</a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="empty"><div class="empty-icon">🌾</div><h3>{% if lang == 'en' %}Nothing found{% else %}Ничего не найдено{% endif %}</h3></div>
+{% endif %}
+{% endblock %}

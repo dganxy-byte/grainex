@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Новый клиент — GrainEX{% endblock %}
+{% block content %}
+<div class="form-card">
+  <h1>Добавить клиента</h1>
+  <form method="post">
+    <label>Имя контакта</label><input name="name" required value="{{ form.name or '' }}">
+    <label>Компания</label><input name="company" value="{{ form.company or '' }}">
+    <label>Телефон</label><input name="phone" value="{{ form.phone or '' }}">
+    <label>Email</label><input name="email" type="email" value="{{ form.email or '' }}">
+    <label>Статус связи</label>
+    <select name="status">
+      <option value="new">Новый</option>
+      <option value="in_progress">В работе</option>
+      <option value="callback">Перезвонить</option>
+      <option value="failed">Не договорились</option>
+    </select>
+    <label>Этап сделки</label>
+    <select name="deal_stage">
+      <option value="lead">Лид</option>
+      <option value="negotiation">Переговоры</option>
+      <option value="contract">Договор</option>
+      <option value="shipping">Отгрузка</option>
+      <option value="closed">Закрыто</option>
+    </select>
+    <label>Заметки</label><textarea name="notes">{{ form.notes or '' }}</textarea>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Сохранить</button>
+      <a href="/crm" class="btn btn-outline">Отмена</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
