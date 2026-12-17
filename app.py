@@ -464,7 +464,7 @@ def admin_delete_document(id):
     conn.close()
     flash("Документ удален / Document deleted", "info")
     return redirect("/admin")
+init_db()
 
 if __name__ == "__main__":
-    init_db()
-    app.run(debug=True)
+    app.run(debug=False)
