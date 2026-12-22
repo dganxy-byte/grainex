@@ -1,23 +1,77 @@
 {% extends "base.html" %}
 {% block title %}Новое объявление — GrainEX{% endblock %}
 {% block content %}
-<div class="form-card">
+<style>
+  .form-card input, .form-card select, .form-card textarea {
+    width: 100%; padding: 11px 14px; border: 1px solid #e2e8f0; border-radius: 10px;
+    font-size: 15px; font-family: inherit; background: #fff; color: #0f172a;
+    box-sizing: border-box; min-height: 46px;
+  }
+  .form-card input[type="file"] { padding: 9px; }
+</style>
+
+<div class="form-card" style="max-width: 600px;">
   <h1>Новое объявление</h1>
-  <form method="post">
+  <form method="post" enctype="multipart/form-data">
+
     <div class="form-row">
-      <div><label>Культура</label><select name="culture">{% for c in ['Пшеница','Кукуруза','Ячмень','Подсолнечник','Овёс','Рожь'] %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
-      <div><label>Класс / Сорт</label><input name="grade" placeholder="3 класс"></div>
+      <div>
+        <label>Культура</label>
+        <select name="culture">
+          {% for c in ['Пшеница','Кукуруза','Ячмень','Подсолнечник','Овёс','Рожь'] %}
+            <option value="{{ c }}">{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Класс / Сорт</label>
+        <input type="text" name="grade" placeholder="3 класс" value="{{ form.grade or '' }}">
+      </div>
     </div>
+
     <div class="form-row">
-      <div><label>Влажность</label><input name="moisture" placeholder="12%"></div>
-      <div><label>Объём</label><input name="volume" placeholder="500 тонн" required></div>
+      <div>
+        <label>Влажность</label>
+        <input type="text" name="moisture" placeholder="12%" value="{{ form.moisture or '' }}">
+      </div>
+      <div>
+        <label>Объём</label>
+        <input type="text" name="volume" placeholder="500 тонн" required value="{{ form.volume or '' }}">
+      </div>
     </div>
+
     <div class="form-row">
-      <div><label>Цена</label><input name="price" placeholder="15 000 ₽/т" required></div>
-      <div><label>Регион</label><input name="region" placeholder="Липецк" required></div>
+      <div>
+        <label>Цена</label>
+        <input type="text" name="price" placeholder="15 000 ₽/т" required value="{{ form.price or '' }}">
+      </div>
+      <div>
+        <label>Регион</label>
+        <input type="text" name="region" placeholder="Липецк" required value="{{ form.region or '' }}">
+      </div>
     </div>
-    <label>Описание</label><textarea name="description"></textarea>
-    <label>Контакт</label><input name="contact" required>
+
+    <label>Описание</label>
+    <textarea name="description" placeholder="Условия поставки...">{{ form.description or '' }}</textarea>
+
+    <div class="form-row">
+      <div>
+        <label>Телефон</label>
+        <input type="text" name="contact" placeholder="+7 900 000-00-00" value="{{ form.contact or '' }}">
+      </div>
+      <div>
+        <label>Email</label>
+        <input type="email" name="contact_email" placeholder="mail@company.ru" value="{{ form.contact_email or '' }}">
+      </div>
+    </div>
+
+    <label>Telegram (ник)</label>
+    <input type="text" name="contact_telegram" placeholder="@nickname" value="{{ form.contact_telegram or '' }}">
+    <div class="hint" style="margin-bottom: 16px;">Заполните хотя бы одно из трёх полей связи (телефон, email или Telegram)</div>
+
+    <label>Фото товара (обязательно)</label>
+    <input type="file" name="photo" accept="image/*" required>
+
     <div class="form-actions">
       <button type="submit" class="btn btn-primary">Опубликовать</button>
       <a href="/dashboard" class="btn btn-outline">Отмена</a>

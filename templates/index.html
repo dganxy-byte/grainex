@@ -45,6 +45,11 @@
   <div class="grid">
     {% for l in listings %}
       <article class="listing-card">
+             {% if l['photo'] %}
+     <div style="margin:-20px -20px 14px -20px; height:180px; overflow:hidden; border-radius:14px 14px 0 0; background:#e2e8f0;">
+       <img src="/uploads/{{ l['photo'] }}" alt="{{ l['culture'] }}" style="width:100%; height:100%; object-fit:cover; display:block;">
+     </div>
+     {% endif %}
         <div class="card-top"><span class="culture-badge">{{ l['culture'] }}</span></div>
         <h3 class="card-title"><a href="{{ url_for('listing_detail', listing_id=l['id']) }}">{{ l['volume'] }} — {{ l['culture'] }}</a></h3>
         {% if l['grade'] or l['moisture'] %}<div class="chips">{% if l['grade'] %}<span class="chip gold">Класс: {{ l['grade'] }}</span>{% endif %}{% if l['moisture'] %}<span class="chip blue">Влажность: {{ l['moisture'] }}</span>{% endif %}</div>{% endif %}

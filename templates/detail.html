@@ -6,6 +6,11 @@
   <span class="culture-badge">{{ listing['culture'] }}</span>
   <h1 style="margin-top:14px">{{ listing['volume'] }} — {{ listing['culture'] }}</h1>
   <div class="card-meta">🏢 {{ listing['company'] }} · 📍 {{ listing['region'] }} · 👁️ {{ listing['views'] }} просмотров</div>
+  {% if listing['photo'] %}
+<div style="margin: 18px 0; border-radius: 12px; overflow: hidden; max-height: 420px; background: #f1f5f9;">
+  <img src="/uploads/{{ listing['photo'] }}" alt="{{ listing['culture'] }}" style="width:100%; max-height:420px; object-fit:cover; display:block;">
+</div>
+{% endif %}
   <div class="detail-grid">
     <div class="detail-item"><div class="label">Объём</div><div class="value">{{ listing['volume'] }}</div></div>
     <div class="detail-item"><div class="label">Цена</div><div class="value" style="color:#003f82">{{ listing['price'] }}</div></div>
@@ -17,9 +22,13 @@
     <div class="detail-description">{{ listing['description'] }}</div>
   {% endif %}
   <div class="contact-box">
-    <div class="label">Контакт для связи</div>
-    <div class="value">{{ listing['contact'] }}</div>
+  <div class="label">Контакт для связи</div>
+  <div class="value" style="display:flex; flex-direction:column; gap:6px; font-size:18px;">
+    {% if listing['contact'] %}<div>📞 <a href="tel:{{ listing['contact'] }}">{{ listing['contact'] }}</a></div>{% endif %}
+    {% if listing['contact_email'] %}<div>✉️ <a href="mailto:{{ listing['contact_email'] }}">{{ listing['contact_email'] }}</a></div>{% endif %}
+    {% if listing['contact_telegram'] %}<div>💬 {{ listing['contact_telegram'] }}</div>{% endif %}
   </div>
+</div>
   <div style="margin-top:24px;padding-top:24px;border-top:1px solid #e5e7eb;display:flex;gap:10px">
     <a href="{{ url_for('add_client_from_listing', listing_id=listing['id']) }}" class="btn btn-primary" style="background:#059669">👥 Добавить в CRM</a>
     {% if current_user and current_user['id'] == listing['user_id'] %}
