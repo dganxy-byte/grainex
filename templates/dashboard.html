@@ -8,6 +8,7 @@
     font-size: 14px; font-weight: 600; color: #64748b; cursor: pointer;
   }
   .dash-tab.active { background: #003f82; color: #fff; border-color: #003f82; }
+  .inline-form { display: inline; }
 </style>
 
 <div style="margin-top:40px"></div>
@@ -62,8 +63,16 @@
 
           <div class="card-actions" style="flex-wrap:wrap;">
             <a href="{{ url_for('edit_listing', listing_id=l['id']) }}" class="btn btn-warning btn-sm">✏️ Изменить</a>
-            <a href="/set_status/{{ l['id'] }}/archived" class="btn btn-outline btn-sm">Перенести в архив</a>
-            <a href="{{ url_for('delete_listing', listing_id=l['id']) }}" onclick="return confirm('Удалить навсегда?');" class="btn btn-danger btn-sm">🗑️ Удалить</a>
+
+            <form method="post" action="/set_status/{{ l['id'] }}/archived" class="inline-form">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-outline btn-sm">Перенести в архив</button>
+            </form>
+
+            <form method="post" action="/delete/{{ l['id'] }}" class="inline-form" onsubmit="return confirm('Удалить навсегда?');">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-danger btn-sm">🗑️ Удалить</button>
+            </form>
           </div>
         </article>
       {% endfor %}
@@ -104,8 +113,15 @@
           <div class="price-row"><span class="price">{{ l['price'] }}</span></div>
 
           <div class="card-actions" style="flex-wrap:wrap;">
-            <a href="/set_status/{{ l['id'] }}/active" class="btn btn-primary btn-sm">📤 Опубликовать снова</a>
-            <a href="{{ url_for('delete_listing', listing_id=l['id']) }}" onclick="return confirm('Удалить навсегда?');" class="btn btn-danger btn-sm">🗑️ Удалить</a>
+            <form method="post" action="/set_status/{{ l['id'] }}/active" class="inline-form">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-primary btn-sm">📤 Опубликовать снова</button>
+            </form>
+
+            <form method="post" action="/delete/{{ l['id'] }}" class="inline-form" onsubmit="return confirm('Удалить навсегда?');">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-danger btn-sm">🗑️ Удалить</button>
+            </form>
           </div>
         </article>
       {% endfor %}

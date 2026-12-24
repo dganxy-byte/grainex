@@ -2,6 +2,8 @@ import os
 import random
 import sqlite3
 import time
+import hmac
+import secrets
 from collections import defaultdict, deque
 from datetime import datetime
 from functools import wraps
@@ -32,7 +34,7 @@ for d in (UPLOAD_FOLDER, DOCS_FOLDER):
         os.makedirs(d)
 
 
-# ---------- Rate limit (простой, in-memory) ----------
+# ---------- Rate limit ----------
 _rate_buckets = defaultdict(deque)
 
 
@@ -52,6 +54,22 @@ def rate_limit(key, limit, window=60):
         return False
     q.append(now)
     return True
+
+
+# ---------- CSRF ----------
+def csrf_token():
+    if "_csrf" not in session:
+        session["_csrf"] = secrets.token_hex(32)
+    return session["_csrf"]
+
+
+@app.before_request
+def csrf_protect():
+    if request.method == "POST":
+        token = session.get("_csrf")
+        form_token = request.form.get("_csrf")
+        if not token or not form_token or not hmac.compare_digest(token, form_token):
+            abort(400, description="CSRF token missing or invalid")
 
 
 # ---------- База данных ----------
@@ -180,7 +198,7 @@ def admin_required(f):
 
 @app.context_processor
 def inject_globals():
-    return dict(current_user=get_current_user())
+    return dict(current_user=get_current_user(), csrf_token=csrf_token)
 
 
 def is_valid_image(file):
@@ -459,7 +477,7 @@ def edit_listing(listing_id):
     return render_template("edit_listing.html", listing=listing)
 
 
-@app.route("/set_status/<int:listing_id>/<status>")
+@app.route("/set_status/<int:listing_id>/<status>", methods=["POST"])
 def set_status(listing_id, status):
     user = get_current_user()
     if not user:
@@ -479,7 +497,7 @@ def set_status(listing_id, status):
         return redirect("/dashboard")
 
 
-@app.route("/delete/<int:listing_id>")
+@app.route("/delete/<int:listing_id>", methods=["POST"])
 def delete_listing(listing_id):
     user = get_current_user()
     if not user:
@@ -632,7 +650,7 @@ def update_client_status(client_id):
     return redirect("/crm")
 
 
-@app.route("/crm/update_deal_stage/<int:client_id>/<stage>")
+@app.route("/crm/update_deal_stage/<int:client_id>/<stage>", methods=["POST"])
 def update_deal_stage(client_id, stage):
     user = get_current_user()
     if not user:
@@ -711,7 +729,7 @@ def edit_client(client_id):
     return render_template("edit_client.html", client=client)
 
 
-@app.route("/crm/delete_client/<int:client_id>")
+@app.route("/crm/delete_client/<int:client_id>", methods=["POST"])
 def delete_client(client_id):
     user = get_current_user()
     if not user:
@@ -724,7 +742,7 @@ def delete_client(client_id):
     return redirect("/crm")
 
 
-@app.route("/crm/add_from_listing/<int:listing_id>")
+@app.route("/crm/add_from_listing/<int:listing_id>", methods=["POST"])
 def add_client_from_listing(listing_id):
     user = get_current_user()
     if not user:
@@ -778,7 +796,7 @@ def admin_add_market():
     return redirect("/admin")
 
 
-@app.route("/admin/delete_market/<int:id>")
+@app.route("/admin/delete_market/<int:id>", methods=["POST"])
 @admin_required
 def admin_delete_market(id):
     conn = get_db()
@@ -810,7 +828,7 @@ def admin_upload_document():
     return redirect("/admin")
 
 
-@app.route("/admin/delete_document/<int:id>")
+@app.route("/admin/delete_document/<int:id>", methods=["POST"])
 @admin_required
 def admin_delete_document(id):
     conn = get_db()
