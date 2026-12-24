@@ -1,29 +1,46 @@
 {% extends "base.html" %}
 {% block title %}Редактировать клиента — GrainEX{% endblock %}
 {% block content %}
-<div class="form-card">
+<div class="form-card" style="max-width:560px;">
   <h1>Редактировать клиента</h1>
   <form method="post">
-    <label>Имя контакта</label><input name="name" required value="{{ client['name'] }}">
-    <label>Компания</label><input name="company" value="{{ client['company'] or '' }}">
-    <label>Телефон</label><input name="phone" value="{{ client['phone'] or '' }}">
-    <label>Email</label><input name="email" type="email" value="{{ client['email'] or '' }}">
-    <label>Статус связи</label>
-    <select name="status">
-      <option value="new" {% if client['status'] == 'new' %}selected{% endif %}>Новый</option>
-      <option value="in_progress" {% if client['status'] == 'in_progress' %}selected{% endif %}>В работе</option>
-      <option value="callback" {% if client['status'] == 'callback' %}selected{% endif %}>Перезвонить</option>
-      <option value="failed" {% if client['status'] == 'failed' %}selected{% endif %}>Не договорились</option>
-    </select>
-    <label>Этап сделки</label>
-    <select name="deal_stage">
-      <option value="lead" {% if client['deal_stage'] == 'lead' %}selected{% endif %}>Лид</option>
-      <option value="negotiation" {% if client['deal_stage'] == 'negotiation' %}selected{% endif %}>Переговоры</option>
-      <option value="contract" {% if client['deal_stage'] == 'contract' %}selected{% endif %}>Договор</option>
-      <option value="shipping" {% if client['deal_stage'] == 'shipping' %}selected{% endif %}>Отгрузка</option>
-      <option value="closed" {% if client['deal_stage'] == 'closed' %}selected{% endif %}>Закрыто</option>
-    </select>
-    <label>Заметки</label><textarea name="notes">{{ client['notes'] or '' }}</textarea>
+    <label>Имя контакта</label>
+    <input type="text" name="name" required value="{{ client['name'] }}">
+
+    <label>Компания</label>
+    <input type="text" name="company" value="{{ client['company'] or '' }}">
+
+    <label>Телефон</label>
+    <input type="tel" name="phone" value="{{ client['phone'] or '' }}">
+
+    <label>Email</label>
+    <input type="email" name="email" value="{{ client['email'] or '' }}">
+
+    <div class="form-row">
+      <div>
+        <label>Статус связи</label>
+        <select name="status">
+          <option value="new" {% if client['status'] == 'new' %}selected{% endif %}>Новый</option>
+          <option value="in_progress" {% if client['status'] == 'in_progress' %}selected{% endif %}>В работе</option>
+          <option value="callback" {% if client['status'] == 'callback' %}selected{% endif %}>Перезвонить</option>
+          <option value="failed" {% if client['status'] == 'failed' %}selected{% endif %}>Не договорились</option>
+        </select>
+      </div>
+      <div>
+        <label>Этап сделки</label>
+        <select name="deal_stage">
+          <option value="lead" {% if client['deal_stage'] == 'lead' %}selected{% endif %}>Лид</option>
+          <option value="negotiation" {% if client['deal_stage'] == 'negotiation' %}selected{% endif %}>Переговоры</option>
+          <option value="contract" {% if client['deal_stage'] == 'contract' %}selected{% endif %}>Договор</option>
+          <option value="shipping" {% if client['deal_stage'] == 'shipping' %}selected{% endif %}>Отгрузка</option>
+          <option value="closed" {% if client['deal_stage'] == 'closed' %}selected{% endif %}>Закрыто</option>
+        </select>
+      </div>
+    </div>
+
+    <label>Заметки</label>
+    <textarea name="notes">{{ client['notes'] or '' }}</textarea>
+
     <div class="form-actions">
       <button type="submit" class="btn btn-primary">Сохранить</button>
       <a href="/crm" class="btn btn-outline">Отмена</a>

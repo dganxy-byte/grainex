@@ -1,40 +1,124 @@
 {% extends "base.html" %}
 {% block title %}{{ listing['culture'] }} {{ listing['volume'] }} — GrainEX{% endblock %}
 {% block content %}
+<style>
+  .photo-clickable { cursor: pointer; transition: opacity .15s ease; }
+  .photo-clickable:hover { opacity: 0.92; }
+  #lightbox {
+    display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.88);
+    z-index: 999; align-items: center; justify-content: center; padding: 20px;
+  }
+  #lightbox.open { display: flex; }
+  #lightbox img {
+    max-width: 95vw; max-height: 90vh; border-radius: 12px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.6); object-fit: contain; background: #fff;
+  }
+  .lightbox-close {
+    position: absolute; top: 18px; right: 22px; width: 42px; height: 42px;
+    border-radius: 50%; border: 0; background: #fff; color: #0f172a; font-size: 24px;
+    font-weight: 700; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.3);
+  }
+</style>
+
+{% set keys = listing.keys() %}
+{% set photo1 = listing['photo'] if 'photo' in keys else '' %}
+{% set photo2 = listing['photo2'] if 'photo2' in keys else '' %}
+{% set photo3 = listing['photo3'] if 'photo3' in keys else '' %}
+{% set photo4 = listing['photo4'] if 'photo4' in keys else '' %}
+{% set contact_email = listing['contact_email'] if 'contact_email' in keys else '' %}
+{% set contact_telegram = listing['contact_telegram'] if 'contact_telegram' in keys else '' %}
+
 <div style="margin-top:24px"><a href="/">← Назад к витрине</a></div>
 <article class="detail-card">
   <span class="culture-badge">{{ listing['culture'] }}</span>
   <h1 style="margin-top:14px">{{ listing['volume'] }} — {{ listing['culture'] }}</h1>
   <div class="card-meta">🏢 {{ listing['company'] }} · 📍 {{ listing['region'] }} · 👁️ {{ listing['views'] }} просмотров</div>
-  {% if listing['photo'] %}
-<div style="margin: 18px 0; border-radius: 12px; overflow: hidden; max-height: 420px; background: #f1f5f9;">
-  <img src="/uploads/{{ listing['photo'] }}" alt="{{ listing['culture'] }}" style="width:100%; max-height:420px; object-fit:cover; display:block;">
-</div>
-{% endif %}
+
+  {% if photo1 or photo2 or photo3 or photo4 %}
+    <div style="margin: 18px 0;">
+      {% if photo1 %}
+        <div style="border-radius: 12px; overflow: hidden; max-height: 420px; background: #f1f5f9; margin-bottom: 10px;">
+          <img src="/uploads/{{ photo1 }}" alt="{{ listing['culture'] }}"
+               class="photo-clickable" onclick="openLightbox('/uploads/{{ photo1 }}')"
+               style="width:100%; max-height:420px; object-fit:cover; display:block;">
+        </div>
+      {% endif %}
+
+      {% if photo2 or photo3 or photo4 %}
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          {% if photo2 %}
+            <img src="/uploads/{{ photo2 }}" class="photo-clickable"
+                 onclick="openLightbox('/uploads/{{ photo2 }}')"
+                 style="width:140px; height:100px; object-fit:cover; border-radius:8px; border:1px solid #e2e8f0;">
+          {% endif %}
+          {% if photo3 %}
+            <img src="/uploads/{{ photo3 }}" class="photo-clickable"
+                 onclick="openLightbox('/uploads/{{ photo3 }}')"
+                 style="width:140px; height:100px; object-fit:cover; border-radius:8px; border:1px solid #e2e8f0;">
+          {% endif %}
+          {% if photo4 %}
+            <img src="/uploads/{{ photo4 }}" class="photo-clickable"
+                 onclick="openLightbox('/uploads/{{ photo4 }}')"
+                 style="width:140px; height:100px; object-fit:cover; border-radius:8px; border:1px solid #e2e8f0;">
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  {% else %}
+    <div style="margin: 18px 0; height: 220px; border-radius: 12px; background: linear-gradient(135deg,#f8fafc 0%,#e0f2fe 100%); border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: center;">
+      <div style="text-align:center; user-select:none; font-size:28px; font-weight:300; letter-spacing:0.5px;">
+        <span style="color:#64748b;">Grain</span><span style="color:#003f82; font-weight:600;">EX</span><span style="color:#94a3b8; font-size:16px; margin-left:1px; font-weight:300;">.pro</span>
+      </div>
+    </div>
+  {% endif %}
+
   <div class="detail-grid">
     <div class="detail-item"><div class="label">Объём</div><div class="value">{{ listing['volume'] }}</div></div>
     <div class="detail-item"><div class="label">Цена</div><div class="value" style="color:#003f82">{{ listing['price'] }}</div></div>
     {% if listing['grade'] %}<div class="detail-item"><div class="label">Класс</div><div class="value">{{ listing['grade'] }}</div></div>{% endif %}
     {% if listing['moisture'] %}<div class="detail-item"><div class="label">Влажность</div><div class="value">{{ listing['moisture'] }}</div></div>{% endif %}
   </div>
+
   {% if listing['description'] %}
     <h3 style="margin:0 0 8px">Описание</h3>
     <div class="detail-description">{{ listing['description'] }}</div>
   {% endif %}
+
   <div class="contact-box">
-  <div class="label">Контакт для связи</div>
-  <div class="value" style="display:flex; flex-direction:column; gap:6px; font-size:18px;">
-    {% if listing['contact'] %}<div>📞 <a href="tel:{{ listing['contact'] }}">{{ listing['contact'] }}</a></div>{% endif %}
-    {% if listing['contact_email'] %}<div>✉️ <a href="mailto:{{ listing['contact_email'] }}">{{ listing['contact_email'] }}</a></div>{% endif %}
-    {% if listing['contact_telegram'] %}<div>💬 {{ listing['contact_telegram'] }}</div>{% endif %}
+    <div class="label">Контакт для связи</div>
+    <div class="value" style="display:flex; flex-direction:column; gap:6px; font-size:18px;">
+      {% if listing['contact'] %}<div>📞 <a href="tel:{{ listing['contact'] }}">{{ listing['contact'] }}</a></div>{% endif %}
+      {% if contact_email %}<div>✉️ <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></div>{% endif %}
+      {% if contact_telegram %}<div>💬 {{ contact_telegram }}</div>{% endif %}
+    </div>
   </div>
-</div>
-  <div style="margin-top:24px;padding-top:24px;border-top:1px solid #e5e7eb;display:flex;gap:10px">
+
+  <div style="margin-top:24px;padding-top:24px;border-top:1px solid #e5e7eb;display:flex;gap:10px;flex-wrap:wrap;">
     <a href="{{ url_for('add_client_from_listing', listing_id=listing['id']) }}" class="btn btn-primary" style="background:#059669">👥 Добавить в CRM</a>
+
     {% if current_user and current_user['id'] == listing['user_id'] %}
       <a href="{{ url_for('edit_listing', listing_id=listing['id']) }}" class="btn btn-warning">✏️ Редактировать</a>
-      <a href="{{ url_for('delete_listing', listing_id=listing['id']) }}" onclick="return confirm('Удалить?');" class="btn btn-danger">🗑️ Удалить</a>
+      <a href="{{ url_for('set_status', listing_id=listing['id'], status='archived') }}" class="btn btn-outline">Перенести в архив</a>
+      <a href="{{ url_for('delete_listing', listing_id=listing['id']) }}" onclick="return confirm('Удалить навсегда?');" class="btn btn-danger">🗑️ Удалить</a>
     {% endif %}
   </div>
 </article>
+
+<div id="lightbox" onclick="if(event.target===this) closeLightbox()">
+  <button type="button" class="lightbox-close" onclick="closeLightbox()">×</button>
+  <img id="lightboxImg" src="" alt="Фото">
+</div>
+
+<script>
+  function openLightbox(src) {
+    document.getElementById('lightboxImg').src = src;
+    document.getElementById('lightbox').classList.add('open');
+  }
+  function closeLightbox() {
+    document.getElementById('lightbox').classList.remove('open');
+  }
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeLightbox();
+  });
+</script>
 {% endblock %}

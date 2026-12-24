@@ -1,34 +1,146 @@
 {% extends "base.html" %}
 {% block title %}Кабинет — GrainEX{% endblock %}
 {% block content %}
+<style>
+  .dash-tabs { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; }
+  .dash-tab {
+    padding: 8px 16px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff;
+    font-size: 14px; font-weight: 600; color: #64748b; cursor: pointer;
+  }
+  .dash-tab.active { background: #003f82; color: #fff; border-color: #003f82; }
+</style>
+
 <div style="margin-top:40px"></div>
 <div class="section-head" style="margin-top:0">
   <div>
     <h1 style="margin:0 0 4px">Кабинет: {{ current_user['company'] }}</h1>
-    <span class="count">Всего активных лотов: {{ listings|length }}</span>
+    <span class="count">Активных: {{ listings|length }} · В архиве: {{ archived_listings|length }}</span>
   </div>
   <a href="/add_listing" class="btn btn-primary">+ Новое объявление</a>
 </div>
-{% if listings %}
-  <div class="grid">
-    {% for l in listings %}
-      <article class="listing-card">
-        <div class="card-top"><span class="culture-badge">{{ l['culture'] }}</span></div>
-        <h3 class="card-title"><a href="{{ url_for('listing_detail', listing_id=l['id']) }}">{{ l['volume'] }} — {{ l['culture'] }}</a></h3>
-        <div class="card-meta">📍 {{ l['region'] }} · 👁️ {{ l['views'] }} просмотров</div>
-        <div class="price-row"><span class="price">{{ l['price'] }}</span></div>
-        <div class="card-actions">
-          <a href="{{ url_for('edit_listing', listing_id=l['id']) }}" class="btn btn-warning btn-sm">✏️ Изменить</a>
-          <a href="{{ url_for('delete_listing', listing_id=l['id']) }}" onclick="return confirm('Удалить?');" class="btn btn-danger btn-sm">🗑️ Удалить</a>
-        </div>
-      </article>
-    {% endfor %}
-  </div>
-{% else %}
-  <div class="empty">
-    <div class="empty-icon">📦</div>
-    <h3>Пока нет объявлений</h3>
-    <a href="/add_listing" class="btn btn-primary">+ Разместить объявление</a>
-  </div>
-{% endif %}
+
+<div class="dash-tabs">
+  <button type="button" id="tabBtnActive" class="dash-tab active" onclick="showTab('active')">
+    Активные ({{ listings|length }})
+  </button>
+  <button type="button" id="tabBtnArchive" class="dash-tab" onclick="showTab('archive')">
+    Архив ({{ archived_listings|length }})
+  </button>
+</div>
+
+<div id="tab-active">
+  {% if listings %}
+    <div class="grid">
+      {% for l in listings %}
+        <article class="listing-card">
+          <div style="margin:-20px -20px 14px -20px; height:180px; overflow:hidden; border-radius:14px 14px 0 0; background:linear-gradient(135deg,#f8fafc 0%,#e0f2fe 100%); border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:center;">
+            {% if l['photo'] %}
+              <img src="/uploads/{{ l['photo'] }}" alt="{{ l['culture'] }}" style="width:100%; height:100%; object-fit:cover; display:block;">
+            {% else %}
+              <div style="text-align:center; user-select:none; font-size:22px; font-weight:300; letter-spacing:0.5px;">
+                <span style="color:#64748b;">Grain</span><span style="color:#003f82; font-weight:600;">EX</span><span style="color:#94a3b8; font-size:13px; margin-left:1px; font-weight:300;">.pro</span>
+              </div>
+            {% endif %}
+          </div>
+
+          <div class="card-top">
+            <span class="culture-badge">{{ l['culture'] }}</span>
+          </div>
+          <h3 class="card-title">
+            <a href="{{ url_for('listing_detail', listing_id=l['id']) }}">{{ l['volume'] }} — {{ l['culture'] }}</a>
+          </h3>
+
+          {% if l['grade'] or l['moisture'] %}
+            <div class="chips">
+              {% if l['grade'] %}<span class="chip gold">Класс: {{ l['grade'] }}</span>{% endif %}
+              {% if l['moisture'] %}<span class="chip blue">Влажность: {{ l['moisture'] }}</span>{% endif %}
+            </div>
+          {% endif %}
+
+          <div class="card-meta">📍 {{ l['region'] }} · 👁️ {{ l['views'] }} просмотров</div>
+          <div class="price-row"><span class="price">{{ l['price'] }}</span></div>
+
+          <div class="card-actions" style="flex-wrap:wrap;">
+            <a href="{{ url_for('edit_listing', listing_id=l['id']) }}" class="btn btn-warning btn-sm">✏️ Изменить</a>
+            <a href="/set_status/{{ l['id'] }}/archived" class="btn btn-outline btn-sm">Перенести в архив</a>
+            <a href="{{ url_for('delete_listing', listing_id=l['id']) }}" onclick="return confirm('Удалить навсегда?');" class="btn btn-danger btn-sm">🗑️ Удалить</a>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-icon">📦</div>
+      <h3>Пока нет активных объявлений</h3>
+      <a href="/add_listing" class="btn btn-primary">+ Разместить объявление</a>
+    </div>
+  {% endif %}
+</div>
+
+<div id="tab-archive" style="display:none;">
+  {% if archived_listings %}
+    <div class="grid">
+      {% for l in archived_listings %}
+        <article class="listing-card" style="opacity:0.85;">
+          <div style="margin:-20px -20px 14px -20px; height:180px; overflow:hidden; border-radius:14px 14px 0 0; background:linear-gradient(135deg,#f8fafc 0%,#e2e8f0 100%); border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:center;">
+            {% if l['photo'] %}
+              <img src="/uploads/{{ l['photo'] }}" alt="{{ l['culture'] }}" style="width:100%; height:100%; object-fit:cover; display:block; filter:grayscale(0.3);">
+            {% else %}
+              <div style="text-align:center; user-select:none; font-size:22px; font-weight:300; letter-spacing:0.5px;">
+                <span style="color:#64748b;">Grain</span><span style="color:#003f82; font-weight:600;">EX</span><span style="color:#94a3b8; font-size:13px; margin-left:1px; font-weight:300;">.pro</span>
+              </div>
+            {% endif %}
+          </div>
+
+          <div class="card-top" style="align-items:center;">
+            <span class="culture-badge">{{ l['culture'] }}</span>
+            <span class="stage-badge" style="background:#f1f5f9; color:#64748b;">В архиве</span>
+          </div>
+          <h3 class="card-title">
+            <a href="{{ url_for('listing_detail', listing_id=l['id']) }}">{{ l['volume'] }} — {{ l['culture'] }}</a>
+          </h3>
+
+          <div class="card-meta">📍 {{ l['region'] }} · 👁️ {{ l['views'] }} просмотров</div>
+          <div class="price-row"><span class="price">{{ l['price'] }}</span></div>
+
+          <div class="card-actions" style="flex-wrap:wrap;">
+            <a href="/set_status/{{ l['id'] }}/active" class="btn btn-primary btn-sm">📤 Опубликовать снова</a>
+            <a href="{{ url_for('delete_listing', listing_id=l['id']) }}" onclick="return confirm('Удалить навсегда?');" class="btn btn-danger btn-sm">🗑️ Удалить</a>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-icon">🗂️</div>
+      <h3>Архив пуст</h3>
+      <p>Сюда попадают объявления, которые вы сняли с публикации.</p>
+    </div>
+  {% endif %}
+</div>
+
+<script>
+  function showTab(name) {
+    const activeDiv = document.getElementById('tab-active');
+    const archiveDiv = document.getElementById('tab-archive');
+    const btnActive = document.getElementById('tabBtnActive');
+    const btnArchive = document.getElementById('tabBtnArchive');
+
+    if (name === 'archive') {
+      activeDiv.style.display = 'none';
+      archiveDiv.style.display = 'block';
+      btnActive.classList.remove('active');
+      btnArchive.classList.add('active');
+    } else {
+      activeDiv.style.display = 'block';
+      archiveDiv.style.display = 'none';
+      btnArchive.classList.remove('active');
+      btnActive.classList.add('active');
+    }
+  }
+
+  if (window.location.hash === '#archive') {
+    showTab('archive');
+  }
+</script>
 {% endblock %}

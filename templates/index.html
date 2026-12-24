@@ -1,68 +1,195 @@
 {% extends "base.html" %}
-{% block title %}{% if lang == 'en' %}Market — GrainEX{% else %}Витрина — GrainEX{% endif %}{% endblock %}
+{% block title %}Витрина — GrainEX{% endblock %}
 {% block content %}
+<style>
+  .adv-link-btn {
+    height: 46px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.35);
+    background: rgba(255,255,255,0.12); color: #fff; font-size: 14px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .adv-link-btn:hover { background: rgba(255,255,255,0.22); }
+  .adv-modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+    z-index: 200; align-items: center; justify-content: center; padding: 16px;
+  }
+  .adv-modal-overlay.open { display: flex; }
+  .adv-modal {
+    background: #fff; border-radius: 16px; padding: 24px; width: 100%; max-width: 480px;
+    box-shadow: 0 24px 60px rgba(15,23,42,0.25); color: #0f172a;
+  }
+  .adv-modal h3 { margin: 0 0 16px; font-size: 20px; }
+  .adv-modal label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; color: #334155; }
+  .adv-modal input, .adv-modal select {
+    width: 100%; height: 42px; padding: 0 12px; border: 1px solid #e2e8f0; border-radius: 8px;
+    font-size: 14px; box-sizing: border-box; background: #fff; color: #0f172a;
+  }
+  .adv-modal-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  .adv-modal-actions button, .adv-modal-actions a { flex: 1; min-width: 120px; }
+</style>
+
 <section class="hero">
-  <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 2px; opacity: 0.85; margin-top: 16px; margin-bottom: 8px; font-weight: 600; position: relative;">
-    {% if lang == 'en' %}Ecosystem for grain trading{% else %}Экосистема для торговли зерном{% endif %}
+  <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 2px; opacity: 0.85; margin-top: 0; margin-bottom: 4px; font-weight: 600; position: relative;">
+    Экосистема для торговли зерном
   </div>
-  <h1 style="margin-top: 0;">{% if lang == 'en' %}Find a buyer or seller{% else %}Найдите покупателя или продавца{% endif %}</h1>
-  <p>{% if lang == 'en' %}Thousands of active lots from verified companies. Direct contacts.{% else %}Тысячи актуальных лотов от проверенных компаний. Прямые контакты.{% endif %}</p>
-  <form method="get" class="hero-search">
+  <h1 style="margin-top: 0;">Найдите покупателя или продавца</h1>
+  <p>Тысячи актуальных лотов от проверенных компаний. Прямые контакты.</p>
+
+  <form id="mainSearchForm" method="get" action="/" class="hero-search">
     <select name="culture">
-      <option value="">{% if lang == 'en' %}All crops{% else %}Все культуры{% endif %}</option>
+      <option value="">Все культуры</option>
       {% for c in ['Пшеница','Кукуруза','Ячмень','Подсолнечник','Овёс','Рожь'] %}
         <option value="{{ c }}" {% if current_filter == c %}selected{% endif %}>{{ c }}</option>
       {% endfor %}
     </select>
-    <input name="q" placeholder="{% if lang == 'en' %}Region or company…{% else %}Регион или компания…{% endif %}" value="{{ search_q }}">
-    <button type="submit">{% if lang == 'en' %}Search{% else %}Найти{% endif %}</button>
+    <input name="q" placeholder="Регион" value="{{ search_q }}">
+    <button type="submit">Найти</button>
+    <button type="button" class="adv-link-btn" onclick="openAdvSearch()">Расширенный поиск</button>
   </form>
 </section>
+
+<div class="adv-modal-overlay" id="advSearchModal" onclick="if(event.target===this) closeAdvSearch()">
+  <div class="adv-modal">
+    <h3>Расширенный поиск</h3>
+    <label>Регион</label>
+    <input type="text" name="region" form="mainSearchForm" placeholder="Например: Липецк" value="{{ region }}">
+
+    <label>Класс / Сорт</label>
+    <input type="text" name="grade" form="mainSearchForm" placeholder="Например: 3 класс" value="{{ grade_filter }}">
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div>
+        <label>Цена от (₽/т)</label>
+        <input type="number" name="price_min" form="mainSearchForm" placeholder="от" value="{{ price_min }}">
+      </div>
+      <div>
+        <label>Цена до (₽/т)</label>
+        <input type="number" name="price_max" form="mainSearchForm" placeholder="до" value="{{ price_max }}">
+      </div>
+    </div>
+
+    <label>Сортировка</label>
+    <select name="sort" form="mainSearchForm">
+      <option value="new" {% if sort == 'new' %}selected{% endif %}>Сначала новые</option>
+      <option value="price_asc" {% if sort == 'price_asc' %}selected{% endif %}>Сначала дешевле</option>
+      <option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Сначала дороже</option>
+    </select>
+
+    <div class="adv-modal-actions">
+      <button type="submit" form="mainSearchForm" class="btn btn-primary">Применить и найти</button>
+      <a href="/" class="btn btn-outline" style="text-align:center;">Сбросить всё</a>
+      <button type="button" onclick="closeAdvSearch()" class="btn btn-outline">Закрыть</button>
+    </div>
+  </div>
+</div>
+
 {% if not current_user %}
 <div style="background:#e0f2fe; border:1px solid #bfdbfe; border-radius:12px; padding:20px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:15px;">
   <div>
-    <h3 style="margin:0 0 6px; color:#003f82; font-size:18px;">{% if lang == 'en' %}Free Built-in CRM!{% else %}Встроенная CRM бесплатно!{% endif %}</h3>
-    <p style="margin:0; color:#334155; font-size:14px;">{% if lang == 'en' %}Register to get access to personal client management.{% else %}Зарегистрируйтесь, чтобы получить доступ к личной базе клиентов.{% endif %}</p>
+    <h3 style="margin:0 0 6px; color:#003f82; font-size:18px;">Встроенная CRM бесплатно!</h3>
+    <p style="margin:0; color:#334155; font-size:14px;">Зарегистрируйтесь, чтобы получить доступ к личной базе клиентов.</p>
   </div>
-  <a href="/register" class="btn btn-primary" style="white-space:nowrap;">{% if lang == 'en' %}Try for free{% else %}Попробовать бесплатно{% endif %}</a>
+  <a href="/register" class="btn btn-primary" style="white-space:nowrap;">Попробовать бесплатно</a>
 </div>
 {% endif %}
+
 <div class="market-widget">
   <div class="market-card">
-    <div class="market-header"><h3>💱 {% if lang == 'en' %}Currency Rates{% else %}Курсы валют{% endif %}</h3><span class="market-date">{% if lang == 'en' %}Today: {% else %}Сегодня: {% endif %}{{ today }}</span></div>
-    <div class="market-list">{% for c in currencies %}<div class="market-item"><span class="name">{{ c['name'] }}</span><span><span class="price-val">{{ c['price'] }}</span><span class="change {{ c['trend'] }}">{{ c['change_val'] }}</span></span></div>{% endfor %}</div>
+    <div class="market-header">
+      <h3>💱 Курсы валют</h3>
+      <span class="market-date">Сегодня: {{ today }}</span>
+    </div>
+    <div class="market-list">
+      {% for c in currencies %}
+        <div class="market-item">
+          <span class="name">{{ c['name'] }}</span>
+          <span><span class="price-val">{{ c['price'] }}</span><span class="change {{ c['trend'] }}">{{ c['change_val'] }}</span></span>
+        </div>
+      {% endfor %}
+    </div>
   </div>
+
   <div class="market-card">
-    <div class="market-header"><h3>🌾 {% if lang == 'en' %}Grain Price Indices{% else %}Индексы цен на зерно{% endif %}</h3><span class="market-date">{% if lang == 'en' %}Export (FOB){% else %}Экспорт (FOB){% endif %}</span></div>
-    <div class="market-list">{% for g in grains %}<div class="market-item"><span class="name">{{ g['name'] }}</span><span><span class="price-val">{{ g['price'] }}</span><span class="change {{ g['trend'] }}">{{ g['change_val'] }}</span></span></div>{% endfor %}</div>
+    <div class="market-header">
+      <h3>🌾 Индексы цен на зерно</h3>
+      <span class="market-date">Экспорт (FOB)</span>
+    </div>
+    <div class="market-list">
+      {% for g in grains %}
+        <div class="market-item">
+          <span class="name">{{ g['name'] }}</span>
+          <span><span class="price-val">{{ g['price'] }}</span><span class="change {{ g['trend'] }}">{{ g['change_val'] }}</span></span>
+        </div>
+      {% endfor %}
+    </div>
   </div>
 </div>
+
 <div class="section-head">
-  <h2>{% if current_filter or search_q %}{% if lang == 'en' %}Search Results{% else %}Результаты поиска{% endif %}{% else %}{% if lang == 'en' %}Current Offers{% else %}Актуальные предложения{% endif %}{% endif %}</h2>
-  <span class="count">{% if lang == 'en' %}Found: {% else %}Найдено: {% endif %}{{ listings|length }}</span>
+  <h2>{% if current_filter or search_q or region or grade_filter or price_min or price_max %}Результаты поиска{% else %}Актуальные предложения{% endif %}</h2>
+  <span class="count">Найдено: {{ listings|length }}</span>
 </div>
+
 {% if listings %}
   <div class="grid">
     {% for l in listings %}
       <article class="listing-card">
-             {% if l['photo'] %}
-     <div style="margin:-20px -20px 14px -20px; height:180px; overflow:hidden; border-radius:14px 14px 0 0; background:#e2e8f0;">
-       <img src="/uploads/{{ l['photo'] }}" alt="{{ l['culture'] }}" style="width:100%; height:100%; object-fit:cover; display:block;">
-     </div>
-     {% endif %}
-        <div class="card-top"><span class="culture-badge">{{ l['culture'] }}</span></div>
-        <h3 class="card-title"><a href="{{ url_for('listing_detail', listing_id=l['id']) }}">{{ l['volume'] }} — {{ l['culture'] }}</a></h3>
-        {% if l['grade'] or l['moisture'] %}<div class="chips">{% if l['grade'] %}<span class="chip gold">Класс: {{ l['grade'] }}</span>{% endif %}{% if l['moisture'] %}<span class="chip blue">Влажность: {{ l['moisture'] }}</span>{% endif %}</div>{% endif %}
-        <div class="card-meta">📍 {{ l['region'] }}</div><div class="card-meta">🏢 {{ l['company'] }}</div>
-        <div class="price-row"><span class="price">{{ l['price'] }}</span><span class="views-count">👁️ {{ l['views'] }}</span></div>
+        <div style="margin:-20px -20px 14px -20px; height:180px; overflow:hidden; border-radius:14px 14px 0 0; background:linear-gradient(135deg,#f8fafc 0%,#e0f2fe 100%); border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:center;">
+          {% if l['photo'] %}
+            <img src="/uploads/{{ l['photo'] }}" alt="{{ l['culture'] }}" style="width:100%; height:100%; object-fit:cover; display:block;">
+          {% else %}
+            <div style="text-align:center; user-select:none; font-size:22px; font-weight:300; letter-spacing:0.5px;">
+              <span style="color:#64748b;">Grain</span><span style="color:#003f82; font-weight:600;">EX</span><span style="color:#94a3b8; font-size:13px; margin-left:1px; font-weight:300;">.pro</span>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="card-top">
+          <span class="culture-badge">{{ l['culture'] }}</span>
+        </div>
+        <h3 class="card-title">
+          <a href="{{ url_for('listing_detail', listing_id=l['id']) }}">{{ l['volume'] }} — {{ l['culture'] }}</a>
+        </h3>
+        {% if l['grade'] or l['moisture'] %}
+          <div class="chips">
+            {% if l['grade'] %}<span class="chip gold">Класс: {{ l['grade'] }}</span>{% endif %}
+            {% if l['moisture'] %}<span class="chip blue">Влажность: {{ l['moisture'] }}</span>{% endif %}
+          </div>
+        {% endif %}
+        <div class="card-meta">📍 {{ l['region'] }}</div>
+        <div class="card-meta">🏢 {{ l['company'] }}</div>
+        <div class="price-row">
+          <span class="price">{{ l['price'] }}</span>
+          <span class="views-count">👁️ {{ l['views'] }}</span>
+        </div>
         <div class="card-actions">
-          <a href="{{ url_for('listing_detail', listing_id=l['id']) }}" class="btn btn-outline btn-sm">{% if lang == 'en' %}Details{% else %}Подробнее{% endif %}</a>
-          <a href="tel:{{ l['contact'] }}" class="btn btn-primary btn-sm">📞 {% if lang == 'en' %}Contact{% else %}Связаться{% endif %}</a>
+          <a href="{{ url_for('listing_detail', listing_id=l['id']) }}" class="btn btn-outline btn-sm">Подробнее</a>
+          <a href="tel:{{ l['contact'] }}" class="btn btn-primary btn-sm">📞 Связаться</a>
         </div>
       </article>
     {% endfor %}
   </div>
 {% else %}
-  <div class="empty"><div class="empty-icon">🌾</div><h3>{% if lang == 'en' %}Nothing found{% else %}Ничего не найдено{% endif %}</h3></div>
+  <div class="empty">
+    <div class="empty-icon">🌾</div>
+    <h3>Ничего не найдено</h3>
+    <p>Попробуйте изменить параметры поиска или станьте первым, кто разместит объявление.</p>
+    {% if current_user %}
+      <a href="/add_listing" class="btn btn-primary">+ Разместить объявление</a>
+    {% else %}
+      <a href="/register" class="btn btn-primary">Зарегистрироваться</a>
+    {% endif %}
+  </div>
 {% endif %}
+
+<script>
+  function openAdvSearch() {
+    document.getElementById('advSearchModal').classList.add('open');
+  }
+  function closeAdvSearch() {
+    document.getElementById('advSearchModal').classList.remove('open');
+  }
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeAdvSearch();
+  });
+</script>
 {% endblock %}

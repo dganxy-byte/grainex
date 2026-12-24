@@ -8,6 +8,7 @@
     box-sizing: border-box; min-height: 46px;
   }
   .form-card input[type="file"] { padding: 9px; }
+  .form-card input[type="checkbox"] { width: auto; min-height: auto; padding: 0; margin: 0; }
 </style>
 
 <div class="form-card" style="max-width: 600px;">
@@ -19,7 +20,7 @@
         <label>Культура</label>
         <select name="culture">
           {% for c in ['Пшеница','Кукуруза','Ячмень','Подсолнечник','Овёс','Рожь'] %}
-            <option value="{{ c }}">{{ c }}</option>
+            <option value="{{ c }}" {% if form.culture == c %}selected{% endif %}>{{ c }}</option>
           {% endfor %}
         </select>
       </div>
@@ -42,8 +43,8 @@
 
     <div class="form-row">
       <div>
-        <label>Цена</label>
-        <input type="text" name="price" placeholder="15 000 ₽/т" required value="{{ form.price or '' }}">
+        <label>Цена (число, ₽/т)</label>
+        <input type="text" name="price" placeholder="15000" required value="{{ form.price or '' }}">
       </div>
       <div>
         <label>Регион</label>
@@ -67,10 +68,18 @@
 
     <label>Telegram (ник)</label>
     <input type="text" name="contact_telegram" placeholder="@nickname" value="{{ form.contact_telegram or '' }}">
-    <div class="hint" style="margin-bottom: 16px;">Заполните хотя бы одно из трёх полей связи (телефон, email или Telegram)</div>
+    <div class="hint" style="margin-bottom: 16px;">Заполните хотя бы одно из трёх полей связи</div>
 
-    <label>Фото товара (обязательно)</label>
-    <input type="file" name="photo" accept="image/*" required>
+    <label>Главное фото</label>
+    <input type="file" name="photo" accept="image/*" id="photoInput">
+
+    <label>Дополнительные фото (до 3)</label>
+    <input type="file" name="extra_photos" accept="image/*" multiple id="extraPhotosInput">
+
+    <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-weight:600; cursor:pointer;">
+      <input type="checkbox" name="no_photo" value="1" id="noPhotoCheck" {% if form.no_photo == '1' %}checked{% endif %}>
+      Опубликовать без фото
+    </label>
 
     <div class="form-actions">
       <button type="submit" class="btn btn-primary">Опубликовать</button>
@@ -78,4 +87,25 @@
     </div>
   </form>
 </div>
+
+<script>
+  (function() {
+    const photoInput = document.getElementById('photoInput');
+    const extraInput = document.getElementById('extraPhotosInput');
+    const noPhotoCheck = document.getElementById('noPhotoCheck');
+
+    function syncPhoto() {
+      const disabled = noPhotoCheck.checked;
+      photoInput.disabled = disabled;
+      extraInput.disabled = disabled;
+      if (disabled) {
+        photoInput.value = '';
+        extraInput.value = '';
+      }
+    }
+
+    noPhotoCheck.addEventListener('change', syncPhoto);
+    syncPhoto();
+  })();
+</script>
 {% endblock %}

@@ -1,29 +1,46 @@
 {% extends "base.html" %}
 {% block title %}Новый клиент — GrainEX{% endblock %}
 {% block content %}
-<div class="form-card">
+<div class="form-card" style="max-width:560px;">
   <h1>Добавить клиента</h1>
   <form method="post">
-    <label>Имя контакта</label><input name="name" required value="{{ form.name or '' }}">
-    <label>Компания</label><input name="company" value="{{ form.company or '' }}">
-    <label>Телефон</label><input name="phone" value="{{ form.phone or '' }}">
-    <label>Email</label><input name="email" type="email" value="{{ form.email or '' }}">
-    <label>Статус связи</label>
-    <select name="status">
-      <option value="new">Новый</option>
-      <option value="in_progress">В работе</option>
-      <option value="callback">Перезвонить</option>
-      <option value="failed">Не договорились</option>
-    </select>
-    <label>Этап сделки</label>
-    <select name="deal_stage">
-      <option value="lead">Лид</option>
-      <option value="negotiation">Переговоры</option>
-      <option value="contract">Договор</option>
-      <option value="shipping">Отгрузка</option>
-      <option value="closed">Закрыто</option>
-    </select>
-    <label>Заметки</label><textarea name="notes">{{ form.notes or '' }}</textarea>
+    <label>Имя контакта</label>
+    <input type="text" name="name" required value="{{ form.name or '' }}" placeholder="Например: Иван Петров">
+
+    <label>Компания</label>
+    <input type="text" name="company" value="{{ form.company or '' }}" placeholder="ООО Ромашка">
+
+    <label>Телефон</label>
+    <input type="tel" name="phone" value="{{ form.phone or '' }}" placeholder="+7 900 000-00-00">
+
+    <label>Email</label>
+    <input type="email" name="email" value="{{ form.email or '' }}" placeholder="mail@company.ru">
+
+    <div class="form-row">
+      <div>
+        <label>Статус связи</label>
+        <select name="status">
+          <option value="new" {% if form.status == 'new' %}selected{% endif %}>Новый</option>
+          <option value="in_progress" {% if form.status == 'in_progress' %}selected{% endif %}>В работе</option>
+          <option value="callback" {% if form.status == 'callback' %}selected{% endif %}>Перезвонить</option>
+          <option value="failed" {% if form.status == 'failed' %}selected{% endif %}>Не договорились</option>
+        </select>
+      </div>
+      <div>
+        <label>Этап сделки</label>
+        <select name="deal_stage">
+          <option value="lead" {% if form.deal_stage == 'lead' %}selected{% endif %}>Лид</option>
+          <option value="negotiation" {% if form.deal_stage == 'negotiation' %}selected{% endif %}>Переговоры</option>
+          <option value="contract" {% if form.deal_stage == 'contract' %}selected{% endif %}>Договор</option>
+          <option value="shipping" {% if form.deal_stage == 'shipping' %}selected{% endif %}>Отгрузка</option>
+          <option value="closed" {% if form.deal_stage == 'closed' %}selected{% endif %}>Закрыто</option>
+        </select>
+      </div>
+    </div>
+
+    <label>Заметки</label>
+    <textarea name="notes" placeholder="Дополнительная информация...">{{ form.notes or '' }}</textarea>
+
     <div class="form-actions">
       <button type="submit" class="btn btn-primary">Сохранить</button>
       <a href="/crm" class="btn btn-outline">Отмена</a>

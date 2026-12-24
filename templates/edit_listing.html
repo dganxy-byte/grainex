@@ -1,27 +1,121 @@
 {% extends "base.html" %}
 {% block title %}Редактирование — GrainEX{% endblock %}
 {% block content %}
-<div class="form-card">
+<style>
+  .form-card input, .form-card select, .form-card textarea {
+    width: 100%; padding: 11px 14px; border: 1px solid #e2e8f0; border-radius: 10px;
+    font-size: 15px; font-family: inherit; background: #fff; color: #0f172a;
+    box-sizing: border-box; min-height: 46px;
+  }
+  .form-card input[type="file"] { padding: 9px; }
+  .form-card input[type="checkbox"] { width: auto; min-height: auto; padding: 0; margin: 0; }
+</style>
+
+<div class="form-card" style="max-width: 600px;">
   <h1>Редактирование</h1>
-  <form method="post">
+  <form method="post" enctype="multipart/form-data">
+
     <div class="form-row">
-      <div><label>Культура</label><select name="culture">{% for c in ['Пшеница','Кукуруза','Ячмень','Подсолнечник','Овёс','Рожь'] %}<option value="{{ c }}" {% if listing['culture'] == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
-      <div><label>Класс</label><input name="grade" value="{{ listing['grade'] or '' }}"></div>
+      <div>
+        <label>Культура</label>
+        <select name="culture">
+          {% for c in ['Пшеница','Кукуруза','Ячмень','Подсолнечник','Овёс','Рожь'] %}
+            <option value="{{ c }}" {% if listing['culture'] == c %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Класс / Сорт</label>
+        <input type="text" name="grade" value="{{ listing['grade'] or '' }}">
+      </div>
     </div>
+
     <div class="form-row">
-      <div><label>Влажность</label><input name="moisture" value="{{ listing['moisture'] or '' }}"></div>
-      <div><label>Объём</label><input name="volume" required value="{{ listing['volume'] }}"></div>
+      <div>
+        <label>Влажность</label>
+        <input type="text" name="moisture" value="{{ listing['moisture'] or '' }}">
+      </div>
+      <div>
+        <label>Объём</label>
+        <input type="text" name="volume" required value="{{ listing['volume'] }}">
+      </div>
     </div>
+
     <div class="form-row">
-      <div><label>Цена</label><input name="price" required value="{{ listing['price'] }}"></div>
-      <div><label>Регион</label><input name="region" required value="{{ listing['region'] }}"></div>
+      <div>
+        <label>Цена (число, ₽/т)</label>
+        <input type="text" name="price" required value="{{ listing['price'] }}">
+      </div>
+      <div>
+        <label>Регион</label>
+        <input type="text" name="region" required value="{{ listing['region'] }}">
+      </div>
     </div>
-    <label>Описание</label><textarea name="description">{{ listing['description'] or '' }}</textarea>
-    <label>Контакт</label><input name="contact" required value="{{ listing['contact'] }}">
+
+    <label>Описание</label>
+    <textarea name="description">{{ listing['description'] or '' }}</textarea>
+
+    <div class="form-row">
+      <div>
+        <label>Телефон</label>
+        <input type="text" name="contact" value="{{ listing['contact'] or '' }}">
+      </div>
+      <div>
+        <label>Email</label>
+        <input type="email" name="contact_email" value="{{ listing['contact_email'] or '' }}">
+      </div>
+    </div>
+
+    <label>Telegram (ник)</label>
+    <input type="text" name="contact_telegram" value="{{ listing['contact_telegram'] or '' }}">
+    <div class="hint" style="margin-bottom: 16px;">Заполните хотя бы одно из трёх полей связи</div>
+
+    {% if listing['photo'] or listing['photo2'] or listing['photo3'] or listing['photo4'] %}
+      <label>Текущие фото</label>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        {% if listing['photo'] %}<img src="/uploads/{{ listing['photo'] }}" style="width:90px; height:70px; object-fit:cover; border-radius:8px; border:1px solid #e2e8f0;">{% endif %}
+        {% if listing['photo2'] %}<img src="/uploads/{{ listing['photo2'] }}" style="width:90px; height:70px; object-fit:cover; border-radius:8px; border:1px solid #e2e8f0;">{% endif %}
+        {% if listing['photo3'] %}<img src="/uploads/{{ listing['photo3'] }}" style="width:90px; height:70px; object-fit:cover; border-radius:8px; border:1px solid #e2e8f0;">{% endif %}
+        {% if listing['photo4'] %}<img src="/uploads/{{ listing['photo4'] }}" style="width:90px; height:70px; object-fit:cover; border-radius:8px; border:1px solid #e2e8f0;">{% endif %}
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; font-weight:600; cursor:pointer; margin-bottom:12px;">
+        <input type="checkbox" name="remove_photo" value="1" id="removePhotoCheck">
+        Убрать все фото
+      </label>
+    {% endif %}
+
+    <label>Новое главное фото (необязательно)</label>
+    <input type="file" name="photo" accept="image/*" id="photoInput">
+
+    <label>Новые дополнительные фото (до 3, заменят старые)</label>
+    <input type="file" name="extra_photos" accept="image/*" multiple id="extraPhotosInput">
+
     <div class="form-actions">
       <button type="submit" class="btn btn-primary">Сохранить</button>
       <a href="/dashboard" class="btn btn-outline">Отмена</a>
     </div>
   </form>
 </div>
+
+<script>
+  (function() {
+    const photoInput = document.getElementById('photoInput');
+    const extraInput = document.getElementById('extraPhotosInput');
+    const removeCheck = document.getElementById('removePhotoCheck');
+
+    if (removeCheck) {
+      function sync() {
+        const disabled = removeCheck.checked;
+        photoInput.disabled = disabled;
+        extraInput.disabled = disabled;
+        if (disabled) {
+          photoInput.value = '';
+          extraInput.value = '';
+        }
+      }
+      removeCheck.addEventListener('change', sync);
+      sync();
+    }
+  })();
+</script>
 {% endblock %}

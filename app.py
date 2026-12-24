@@ -1,5 +1,8 @@
 import os
+import random
 import sqlite3
+import time
+from collections import defaultdict, deque
 from datetime import datetime
 from functools import wraps
 from flask import (Flask, abort, flash, redirect, render_template,
@@ -10,13 +13,45 @@ from werkzeug.utils import secure_filename
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev_secret_change_me")
 
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1",
+    MAX_CONTENT_LENGTH=8 * 1024 * 1024,
+)
+
 DATA_DIR = "/data" if os.path.exists("/data") else "."
 DB = os.path.join(DATA_DIR, "mvp.db")
 UPLOAD_FOLDER = os.path.join(DATA_DIR, "uploads")
+DOCS_FOLDER = os.path.join(DATA_DIR, "private_docs")
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config['DOCS_FOLDER'] = DOCS_FOLDER
 
-if not os.path.exists(UPLOAD_FOLDER):
-    os.makedirs(UPLOAD_FOLDER)
+for d in (UPLOAD_FOLDER, DOCS_FOLDER):
+    if not os.path.exists(d):
+        os.makedirs(d)
+
+
+# ---------- Rate limit (простой, in-memory) ----------
+_rate_buckets = defaultdict(deque)
+
+
+def client_ip():
+    xff = request.headers.get("X-Forwarded-For", "")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.remote_addr or "unknown"
+
+
+def rate_limit(key, limit, window=60):
+    now = time.time()
+    q = _rate_buckets[key]
+    while q and now - q[0] > window:
+        q.popleft()
+    if len(q) >= limit:
+        return False
+    q.append(now)
+    return True
 
 
 # ---------- База данных ----------
@@ -84,15 +119,30 @@ def init_db():
     );
     """)
 
-    # Миграция для старых баз: добавляем новые колонки в listings
     cols = [r[1] for r in conn.execute("PRAGMA table_info(listings)").fetchall()]
-    for col, col_type in [("contact_email", "TEXT"), ("contact_telegram", "TEXT"), ("photo", "TEXT")]:
+    for col, col_type in [
+        ("contact_email", "TEXT"), ("contact_telegram", "TEXT"),
+        ("photo", "TEXT"), ("photo2", "TEXT"), ("photo3", "TEXT"), ("photo4", "TEXT"),
+        ("status", "TEXT DEFAULT 'active'")
+    ]:
         if col not in cols:
             conn.execute(f"ALTER TABLE listings ADD COLUMN {col} {col_type}")
 
-    if not conn.execute("SELECT * FROM users WHERE is_admin=1").fetchone():
-        conn.execute("INSERT INTO users (company, country, email, password_hash, is_admin) VALUES (?, ?, ?, ?, ?)",
-                     ("Администрация", "Россия", "admin@grainex.pro", generate_password_hash("admin"), 1))
+    conn.execute("UPDATE listings SET status = 'active' WHERE status IS NULL")
+
+    admin_pass_env = os.environ.get("ADMIN_PASSWORD")
+    admin = conn.execute("SELECT * FROM users WHERE is_admin=1").fetchone()
+    if not admin:
+        conn.execute(
+            "INSERT INTO users (company, country, email, password_hash, is_admin) VALUES (?, ?, ?, ?, ?)",
+            ("Администрация", "Россия", "admin@grainex.pro",
+             generate_password_hash(admin_pass_env or "admin"), 1)
+        )
+    elif admin_pass_env:
+        conn.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (generate_password_hash(admin_pass_env), admin["id"])
+        )
 
     if not conn.execute("SELECT * FROM market_data").fetchone():
         conn.execute("INSERT INTO market_data (type, name, price, change_val, trend) VALUES (?, ?, ?, ?, ?)", ('currency', 'USD', '90,45', '+0,15', 'up'))
@@ -122,7 +172,7 @@ def admin_required(f):
     def decorated_function(*args, **kwargs):
         user = get_current_user()
         if not user or not user["is_admin"]:
-            flash("Access denied / Доступ запрещен", "error")
+            flash("Доступ запрещен. Требуются права администратора.", "error")
             return redirect("/")
         return f(*args, **kwargs)
     return decorated_function
@@ -130,14 +180,63 @@ def admin_required(f):
 
 @app.context_processor
 def inject_globals():
-    return dict(current_user=get_current_user(), lang=session.get('lang', 'ru'))
+    return dict(current_user=get_current_user())
 
 
-@app.route("/set_lang/<lang_code>")
-def set_lang(lang_code):
-    if lang_code in ['ru', 'en']:
-        session['lang'] = lang_code
-    return redirect(request.referrer or "/")
+def is_valid_image(file):
+    if not file or not file.filename:
+        return False
+    ext = file.filename.rsplit(".", 1)[-1].lower()
+    if ext not in ("png", "jpg", "jpeg", "webp", "gif"):
+        return False
+    head = file.stream.read(16)
+    file.stream.seek(0)
+    if ext in ("jpg", "jpeg"):
+        return head.startswith(b"\xff\xd8\xff")
+    if ext == "png":
+        return head.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext == "gif":
+        return head[:6] in (b"GIF87a", b"GIF89a")
+    if ext == "webp":
+        return len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+    return False
+
+
+def save_photo(file, prefix):
+    if not is_valid_image(file):
+        return None
+    ext = file.filename.rsplit(".", 1)[-1].lower()
+    filename = f"{prefix}_{int(datetime.now().timestamp())}_{random.randint(1000, 9999)}.{ext}"
+    file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+    return filename
+
+
+def delete_photo_file(filename):
+    if not filename:
+        return
+    path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+    if os.path.exists(path):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+@app.after_request
+def add_security_headers(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    resp.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    if app.config.get("SESSION_COOKIE_SECURE"):
+        resp.headers.setdefault("Strict-Transport-Security", "max-age=15552000; includeSubDomains")
+    return resp
+
+
+@app.errorhandler(413)
+def too_large(e):
+    flash("Файл слишком большой (максимум 8 МБ).", "error")
+    return redirect(request.referrer or "/dashboard")
 
 
 # ---------- Витрина и лоты ----------
@@ -145,10 +244,16 @@ def set_lang(lang_code):
 def index():
     filter_culture = request.args.get("culture", "").strip()
     search_q = request.args.get("q", "").strip()
+    region = request.args.get("region", "").strip()
+    grade_f = request.args.get("grade", "").strip()
+    price_min = request.args.get("price_min", "").strip()
+    price_max = request.args.get("price_max", "").strip()
+    sort = request.args.get("sort", "new").strip()
 
     conn = get_db()
-    query = "SELECT * FROM listings WHERE 1=1"
+    query = "SELECT * FROM listings WHERE (status IS NULL OR status = 'active')"
     params = []
+
     if filter_culture:
         query += " AND culture = ?"
         params.append(filter_culture)
@@ -156,15 +261,54 @@ def index():
         query += " AND (region LIKE ? OR company LIKE ? OR description LIKE ?)"
         like = f"%{search_q}%"
         params.extend([like, like, like])
-    query += " ORDER BY id DESC"
+    if region:
+        query += " AND region LIKE ?"
+        params.append(f"%{region}%")
+    if grade_f:
+        query += " AND grade LIKE ?"
+        params.append(f"%{grade_f}%")
+    if price_min:
+        try:
+            pmin = float(price_min.replace(",", "."))
+            query += " AND CAST(REPLACE(price, ' ', '') AS REAL) >= ?"
+            params.append(pmin)
+        except ValueError:
+            pass
+    if price_max:
+        try:
+            pmax = float(price_max.replace(",", "."))
+            query += " AND CAST(REPLACE(price, ' ', '') AS REAL) <= ?"
+            params.append(pmax)
+        except ValueError:
+            pass
+
+    if sort == "price_asc":
+        query += " ORDER BY CAST(REPLACE(price, ' ', '') AS REAL) ASC"
+    elif sort == "price_desc":
+        query += " ORDER BY CAST(REPLACE(price, ' ', '') AS REAL) DESC"
+    else:
+        query += " ORDER BY id DESC"
+
     listings = conn.execute(query, params).fetchall()
     currencies = conn.execute("SELECT * FROM market_data WHERE type = 'currency'").fetchall()
     grains = conn.execute("SELECT * FROM market_data WHERE type = 'grain'").fetchall()
     conn.close()
 
     today = datetime.now().strftime("%d.%m.%Y")
-    return render_template("index.html", listings=listings, current_filter=filter_culture,
-                           search_q=search_q, today=today, currencies=currencies, grains=grains)
+    return render_template(
+        "index.html",
+        listings=listings,
+        current_filter=filter_culture,
+        search_q=search_q,
+        region=region,
+        grade_filter=grade_f,
+        price_min=price_min,
+        price_max=price_max,
+        sort=sort,
+        today=today,
+        currencies=currencies,
+        grains=grains,
+    )
 
 
 @app.route("/listing/<int:listing_id>")
@@ -186,40 +330,54 @@ def add_listing():
         return redirect("/login")
 
     if request.method == "POST":
+        if not rate_limit(f"add_listing:{client_ip()}", 20, 60):
+            flash("Слишком много попыток. Попробуйте чуть позже.", "error")
+            return redirect("/add_listing")
+
         form = request.form
         contact = (form.get("contact") or "").strip()
         contact_email = (form.get("contact_email") or "").strip()
         contact_telegram = (form.get("contact_telegram") or "").strip()
 
         if not (contact or contact_email or contact_telegram):
-            flash("Укажите хотя бы один способ связи / Provide at least one contact", "error")
+            flash("Укажите хотя бы один способ связи", "error")
             return render_template("add_listing.html", form=form)
 
-        photo = request.files.get("photo")
-        if not photo or not photo.filename:
-            flash("Загрузите фото / Upload a photo", "error")
-            return render_template("add_listing.html", form=form)
+        no_photo = form.get("no_photo") == "1"
+        photo_filename = None
+        extra_filenames = [None, None, None]
 
-        ext = photo.filename.rsplit(".", 1)[-1].lower()
-        if ext not in ("png", "jpg", "jpeg", "webp", "gif"):
-            flash("Разрешены только JPG, PNG, WEBP / Only images allowed", "error")
-            return render_template("add_listing.html", form=form)
+        if not no_photo:
+            photo = request.files.get("photo")
+            if not photo or not photo.filename:
+                flash("Загрузите главное фото или отметьте «Опубликовать без фото»", "error")
+                return render_template("add_listing.html", form=form)
+            photo_filename = save_photo(photo, f"lot_{user['id']}")
+            if not photo_filename:
+                flash("Разрешены только JPG, PNG, WEBP (и файл должен быть настоящим изображением)", "error")
+                return render_template("add_listing.html", form=form)
 
-        filename = f"lot_{user['id']}_{int(datetime.now().timestamp())}.{ext}"
-        photo.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+            extras = request.files.getlist("extra_photos")
+            for i, f in enumerate(extras[:3]):
+                if f and f.filename:
+                    fn = save_photo(f, f"lot_{user['id']}_extra")
+                    if fn:
+                        extra_filenames[i] = fn
 
         conn = get_db()
         conn.execute("""INSERT INTO listings
             (culture, grade, moisture, volume, price, region, description, company,
-             contact, contact_email, contact_telegram, photo, user_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+             contact, contact_email, contact_telegram, photo, photo2, photo3, photo4, user_id, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')""",
             (form["culture"], form.get("grade"), form.get("moisture"), form["volume"],
              form["price"], form["region"], form.get("description"), user["company"],
              contact or contact_email or contact_telegram,
-             contact_email, contact_telegram, filename, user["id"]))
+             contact_email, contact_telegram,
+             photo_filename, extra_filenames[0], extra_filenames[1], extra_filenames[2],
+             user["id"]))
         conn.commit()
         conn.close()
-        flash("Объявление опубликовано / Listing published", "success")
+        flash("Объявление опубликовано", "success")
         return redirect("/dashboard")
 
     return render_template("add_listing.html", form={})
@@ -236,23 +394,89 @@ def edit_listing(listing_id):
                            (listing_id, user["id"])).fetchone()
     if not listing:
         conn.close()
-        flash("Объявление не найдено / Listing not found", "error")
+        flash("Объявление не найдено", "error")
         return redirect("/dashboard")
 
     if request.method == "POST":
         form = request.form
+        contact = (form.get("contact") or "").strip()
+        contact_email = (form.get("contact_email") or "").strip()
+        contact_telegram = (form.get("contact_telegram") or "").strip()
+
+        if not (contact or contact_email or contact_telegram):
+            conn.close()
+            flash("Укажите хотя бы один способ связи", "error")
+            return redirect(f"/edit/{listing_id}")
+
+        remove_photo = form.get("remove_photo") == "1"
+
+        if remove_photo:
+            for col in ("photo", "photo2", "photo3", "photo4"):
+                delete_photo_file(listing[col])
+            photo_filename = None
+            extra_filenames = [None, None, None]
+        else:
+            new_main = request.files.get("photo")
+            if new_main and new_main.filename:
+                fn = save_photo(new_main, f"lot_{user['id']}")
+                if not fn:
+                    conn.close()
+                    flash("Разрешены только JPG, PNG, WEBP", "error")
+                    return redirect(f"/edit/{listing_id}")
+                delete_photo_file(listing["photo"])
+                photo_filename = fn
+            else:
+                photo_filename = listing["photo"]
+
+            new_extras = request.files.getlist("extra_photos")
+            if any(f and f.filename for f in new_extras):
+                for col in ("photo2", "photo3", "photo4"):
+                    delete_photo_file(listing[col])
+                extra_filenames = [None, None, None]
+                for i, f in enumerate(new_extras[:3]):
+                    if f and f.filename:
+                        fn = save_photo(f, f"lot_{user['id']}_extra")
+                        if fn:
+                            extra_filenames[i] = fn
+            else:
+                extra_filenames = [listing["photo2"], listing["photo3"], listing["photo4"]]
+
         conn.execute("""UPDATE listings SET culture=?, grade=?, moisture=?, volume=?,
-                        price=?, region=?, description=?, contact=? WHERE id=?""",
+                        price=?, region=?, description=?, contact=?, contact_email=?,
+                        contact_telegram=?, photo=?, photo2=?, photo3=?, photo4=? WHERE id=?""",
                      (form["culture"], form.get("grade"), form.get("moisture"), form["volume"],
-                      form["price"], form["region"], form.get("description"), form["contact"],
+                      form["price"], form["region"], form.get("description"),
+                      contact or contact_email or contact_telegram,
+                      contact_email, contact_telegram,
+                      photo_filename, extra_filenames[0], extra_filenames[1], extra_filenames[2],
                       listing_id))
         conn.commit()
         conn.close()
-        flash("Изменения сохранены / Changes saved", "success")
+        flash("Изменения сохранены", "success")
         return redirect("/dashboard")
 
     conn.close()
     return render_template("edit_listing.html", listing=listing)
+
+
+@app.route("/set_status/<int:listing_id>/<status>")
+def set_status(listing_id, status):
+    user = get_current_user()
+    if not user:
+        return redirect("/login")
+    if status not in ("active", "archived"):
+        abort(400)
+    conn = get_db()
+    conn.execute("UPDATE listings SET status = ? WHERE id = ? AND user_id = ?",
+                 (status, listing_id, user["id"]))
+    conn.commit()
+    conn.close()
+    if status == "archived":
+        flash("Объявление перенесено в архив", "info")
+        return redirect("/dashboard#archive")
+    else:
+        flash("Объявление опубликовано снова", "success")
+        return redirect("/dashboard")
 
 
 @app.route("/delete/<int:listing_id>")
@@ -261,17 +485,27 @@ def delete_listing(listing_id):
     if not user:
         return redirect("/login")
     conn = get_db()
-    conn.execute("DELETE FROM listings WHERE id = ? AND user_id = ?", (listing_id, user["id"]))
-    conn.commit()
+    listing = conn.execute("SELECT * FROM listings WHERE id = ? AND user_id = ?",
+                           (listing_id, user["id"])).fetchone()
+    if listing:
+        for col in ("photo", "photo2", "photo3", "photo4"):
+            delete_photo_file(listing[col])
+        conn.execute("DELETE FROM listings WHERE id = ? AND user_id = ?", (listing_id, user["id"]))
+        conn.commit()
     conn.close()
-    flash("Объявление удалено / Listing deleted", "info")
-    return redirect("/dashboard")
+    flash("Объявление удалено", "info")
+    return redirect(request.referrer or "/dashboard")
 
 
-# ---------- Инкотермс, документы, загрузки ----------
+# ---------- Инкотермс, документы, калькулятор ----------
 @app.route("/incoterms")
 def incoterms():
     return render_template("incoterms.html")
+
+
+@app.route("/calculator")
+def calculator():
+    return render_template("calculator.html")
 
 
 @app.route("/documents")
@@ -285,9 +519,9 @@ def documents():
 @app.route("/download/<filename>")
 def download_file(filename):
     if not get_current_user():
-        flash("Для скачивания документов необходимо зарегистрироваться / Please register to download documents", "info")
+        flash("Для скачивания документов необходимо зарегистрироваться", "info")
         return redirect("/register")
-    return send_from_directory(app.config['UPLOAD_FOLDER'], filename, as_attachment=True)
+    return send_from_directory(app.config['DOCS_FOLDER'], filename, as_attachment=True)
 
 
 @app.route("/uploads/<path:filename>")
@@ -299,11 +533,15 @@ def uploaded_file(filename):
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
+        if not rate_limit(f"register:{client_ip()}", 5, 600):
+            flash("Слишком много попыток регистрации. Попробуйте позже.", "error")
+            return render_template("register.html", form=request.form)
+
         form = request.form
         email = (form.get("email") or "").strip().lower()
         password = form.get("password") or ""
         if len(password) < 6:
-            flash("Пароль должен быть не короче 6 символов / Password must be at least 6 characters", "error")
+            flash("Пароль должен быть не короче 6 символов", "error")
             return render_template("register.html", form=form)
         try:
             conn = get_db()
@@ -311,10 +549,10 @@ def register():
                          (form.get("company"), form.get("country"), email, generate_password_hash(password)))
             conn.commit()
             conn.close()
-            flash("Аккаунт создан / Account created", "success")
+            flash("Аккаунт создан. Войдите в систему.", "success")
             return redirect("/login")
         except sqlite3.IntegrityError:
-            flash("Этот email уже зарегистрирован / Email already registered", "error")
+            flash("Этот email уже зарегистрирован", "error")
             return render_template("register.html", form=form)
     return render_template("register.html", form={})
 
@@ -322,6 +560,10 @@ def register():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
+        if not rate_limit(f"login:{client_ip()}", 10, 60):
+            flash("Слишком много попыток входа. Подождите минуту.", "error")
+            return render_template("login.html", form=request.form)
+
         email = (request.form.get("email") or "").strip().lower()
         password = request.form.get("password") or ""
         conn = get_db()
@@ -329,9 +571,9 @@ def login():
         conn.close()
         if user and check_password_hash(user["password_hash"], password):
             session["user_id"] = user["id"]
-            flash(f"Добро пожаловать / Welcome, {user['company']}!", "success")
+            flash(f"Добро пожаловать, {user['company']}!", "success")
             return redirect("/dashboard")
-        flash("Неверный email или пароль / Invalid email or password", "error")
+        flash("Неверный email или пароль", "error")
         return render_template("login.html", form=request.form)
     return render_template("login.html", form={})
 
@@ -339,7 +581,7 @@ def login():
 @app.route("/logout")
 def logout():
     session.pop("user_id", None)
-    flash("Вы вышли / Logged out", "info")
+    flash("Вы вышли из системы", "info")
     return redirect("/")
 
 
@@ -350,10 +592,16 @@ def dashboard():
     if not user:
         return redirect("/login")
     conn = get_db()
-    listings = conn.execute("SELECT * FROM listings WHERE user_id = ? ORDER BY id DESC",
-                            (user["id"],)).fetchall()
+    listings = conn.execute(
+        "SELECT * FROM listings WHERE user_id = ? AND (status IS NULL OR status = 'active') ORDER BY id DESC",
+        (user["id"],)
+    ).fetchall()
+    archived_listings = conn.execute(
+        "SELECT * FROM listings WHERE user_id = ? AND status = 'archived' ORDER BY id DESC",
+        (user["id"],)
+    ).fetchall()
     conn.close()
-    return render_template("dashboard.html", listings=listings)
+    return render_template("dashboard.html", listings=listings, archived_listings=archived_listings)
 
 
 # ---------- CRM ----------
@@ -380,7 +628,7 @@ def update_client_status(client_id):
                  (new_status, client_id, user["id"]))
     conn.commit()
     conn.close()
-    flash("Статус связи обновлен / Status updated", "success")
+    flash("Статус связи обновлен", "success")
     return redirect("/crm")
 
 
@@ -395,7 +643,7 @@ def update_deal_stage(client_id, stage):
                      (stage, client_id, user["id"]))
         conn.commit()
         conn.close()
-        flash("Этап сделки обновлен / Deal stage updated", "success")
+        flash("Этап сделки обновлен", "success")
     return redirect(f"/crm/client/{client_id}")
 
 
@@ -415,7 +663,7 @@ def add_client():
              form.get("notes")))
         conn.commit()
         conn.close()
-        flash("Клиент добавлен / Client added", "success")
+        flash("Клиент добавлен", "success")
         return redirect("/crm")
     return render_template("add_client.html", form={})
 
@@ -430,7 +678,7 @@ def view_client(client_id):
                           (client_id, user["id"])).fetchone()
     conn.close()
     if not client:
-        flash("Клиент не найден / Client not found", "error")
+        flash("Клиент не найден", "error")
         return redirect("/crm")
     return render_template("client_card.html", client=client)
 
@@ -445,7 +693,7 @@ def edit_client(client_id):
                           (client_id, user["id"])).fetchone()
     if not client:
         conn.close()
-        flash("Клиент не найден / Client not found", "error")
+        flash("Клиент не найден", "error")
         return redirect("/crm")
 
     if request.method == "POST":
@@ -456,7 +704,7 @@ def edit_client(client_id):
                       form.get("status"), form.get("deal_stage"), form.get("notes"), client_id))
         conn.commit()
         conn.close()
-        flash("Данные клиента обновлены / Client updated", "success")
+        flash("Данные клиента обновлены", "success")
         return redirect(f"/crm/client/{client_id}")
 
     conn.close()
@@ -472,7 +720,7 @@ def delete_client(client_id):
     conn.execute("DELETE FROM crm_clients WHERE id = ? AND agent_id = ?", (client_id, user["id"]))
     conn.commit()
     conn.close()
-    flash("Клиент удален / Client deleted", "info")
+    flash("Клиент удален", "info")
     return redirect("/crm")
 
 
@@ -494,7 +742,7 @@ def add_client_from_listing(listing_id):
              "new", "lead", f"Добавлен из лота ID {listing['id']}"))
         client_id = cursor.lastrowid
         conn.commit()
-        flash("Клиент добавлен в CRM / Client added to CRM", "success")
+        flash("Клиент добавлен в CRM", "success")
     conn.close()
     if client_id:
         return redirect(f"/crm/client/{client_id}")
@@ -526,7 +774,7 @@ def admin_add_market():
                      (type_, name, price, change_val, trend))
         conn.commit()
         conn.close()
-        flash("Котировка добавлена / Quote added", "success")
+        flash("Котировка добавлена", "success")
     return redirect("/admin")
 
 
@@ -537,7 +785,7 @@ def admin_delete_market(id):
     conn.execute("DELETE FROM market_data WHERE id = ?", (id,))
     conn.commit()
     conn.close()
-    flash("Котировка удалена / Quote deleted", "info")
+    flash("Котировка удалена", "info")
     return redirect("/admin")
 
 
@@ -551,14 +799,14 @@ def admin_upload_document():
     if file and title:
         filename = secure_filename(file.filename)
         filename = f"{int(datetime.now().timestamp())}_{filename}"
-        file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+        file.save(os.path.join(app.config['DOCS_FOLDER'], filename))
 
         conn = get_db()
         conn.execute("INSERT INTO documents (title, description, filename) VALUES (?, ?, ?)",
                      (title, description, filename))
         conn.commit()
         conn.close()
-        flash("Документ загружен / Document uploaded", "success")
+        flash("Документ загружен", "success")
     return redirect("/admin")
 
 
@@ -568,13 +816,13 @@ def admin_delete_document(id):
     conn = get_db()
     doc = conn.execute("SELECT * FROM documents WHERE id = ?", (id,)).fetchone()
     if doc:
-        filepath = os.path.join(app.config['UPLOAD_FOLDER'], doc['filename'])
+        filepath = os.path.join(app.config['DOCS_FOLDER'], doc['filename'])
         if os.path.exists(filepath):
             os.remove(filepath)
         conn.execute("DELETE FROM documents WHERE id = ?", (id,))
         conn.commit()
     conn.close()
-    flash("Документ удален / Document deleted", "info")
+    flash("Документ удален", "info")
     return redirect("/admin")
 
 
