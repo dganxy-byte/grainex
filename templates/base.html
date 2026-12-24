@@ -216,6 +216,36 @@ tr:last-child td{border-bottom:none}
 
 footer{margin-top:64px;padding:32px 20px;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:13px}
 footer strong{color:var(--ink)}
+.mobile-auth { display: none; }
+.mobile-market { display: none; }
+
+@media (max-width: 640px) {
+  .header-inner { flex-wrap: wrap; row-gap: 10px; }
+  .brand { order: 1; }
+  .mobile-auth {
+    display: flex; align-items: center; gap: 8px; margin-left: auto; order: 2;
+  }
+  .mobile-auth .mobile-login { font-size: 14px; color: var(--muted); padding: 6px 8px; }
+  .mobile-auth .mobile-reg { padding: 8px 12px; font-size: 14px; }
+  .nav-auth-desk { display: none !important; }
+
+  .main-nav {
+    order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto;
+    gap: 4px; padding-bottom: 4px; -webkit-overflow-scrolling: touch;
+  }
+  .main-nav a { white-space: nowrap; padding: 7px 10px; font-size: 14px; }
+
+  .market-widget { display: none; }
+
+  .mobile-market {
+    display: flex; gap: 12px; overflow-x: auto; white-space: nowrap;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 14px; margin: 0 0 14px; font-size: 13px;
+    box-shadow: var(--shadow-sm); -webkit-overflow-scrolling: touch;
+  }
+  .mobile-market .mm-label { color: var(--muted); margin-right: 4px; }
+  .mobile-market b { color: var(--ink); }
+}
 </style>
 </head>
 <body>
@@ -224,6 +254,13 @@ footer strong{color:var(--ink)}
     <a href="/" class="brand">
       <span><span class="grain">Grain</span><span class="ex">EX</span><span class="pro">.pro</span></span>
     </a>
+
+    {% if not current_user %}
+    <div class="mobile-auth">
+      <a href="/login" class="mobile-login">Вход</a>
+      <a href="/register" class="nav-cta mobile-reg">Регистрация</a>
+    </div>
+    {% endif %}
     <nav class="main-nav">
       <a href="/" class="{% if request.path == '/' %}nav-active{% endif %}">Витрина</a>
       <a href="/documents" class="{% if request.path.startswith('/documents') %}nav-active{% endif %}">Справочник экспортера</a>
@@ -241,8 +278,8 @@ footer strong{color:var(--ink)}
           <a href="/logout" class="nav-logout">Выйти</a>
         </div>
       {% else %}
-        <a href="/login" class="{% if request.path.startswith('/login') %}nav-active{% endif %}">Вход</a>
-        <a href="/register" class="nav-cta">Регистрация</a>
+        <a href="/login" class="nav-auth-desk {% if request.path.startswith('/login') %}nav-active{% endif %}">Вход</a>
+        <a href="/register" class="nav-cta nav-auth-desk">Регистрация</a>
       {% endif %}
     </nav>
   </div>
