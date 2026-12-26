@@ -148,6 +148,11 @@ def init_db():
 
     conn.execute("UPDATE listings SET status = 'active' WHERE status IS NULL")
 
+    # Миграция таблицы documents: добавляем original_name
+    doc_cols = [r[1] for r in conn.execute("PRAGMA table_info(documents)").fetchall()]
+    if "original_name" not in doc_cols:
+        conn.execute("ALTER TABLE documents ADD COLUMN original_name TEXT")
+
     admin_pass_env = os.environ.get("ADMIN_PASSWORD")
     admin = conn.execute("SELECT * FROM users WHERE is_admin=1").fetchone()
     if not admin:
@@ -238,6 +243,60 @@ def delete_photo_file(filename):
             os.remove(path)
         except OSError:
             pass
+
+
+# ---------- Документы: безопасные имена и расширения ----------
+ALLOWED_DOC_EXTS = {"doc", "docx", "pdf", "xls", "xlsx", "txt", "rtf", "odt", "csv"}
+
+
+def clean_download_name(name):
+    name = (name or "").strip()
+    name = name.replace("\\", "_").replace("/", "_")
+    for ch in '<>:"|?*':
+        name = name.replace(ch, " ")
+    name = " ".join(name.split())
+    return name[:180]
+
+
+def infer_doc_ext(filename, filepath=None, original_name=None):
+    if original_name and "." in original_name:
+        ext = original_name.rsplit(".", 1)[-1].lower()
+        if ext in ALLOWED_DOC_EXTS:
+            return ext
+    if filename and "." in filename:
+        ext = filename.rsplit(".", 1)[-1].lower()
+        if ext in ALLOWED_DOC_EXTS:
+            return ext
+    if filename:
+        fn_low = filename.lower()
+        for ext in ALLOWED_DOC_EXTS:
+            if fn_low.endswith(ext):
+                return ext
+    if filepath and os.path.exists(filepath):
+        try:
+            with open(filepath, "rb") as f:
+                head = f.read(8)
+            if head.startswith(b"%PDF"):
+                return "pdf"
+            if head.startswith(b"PK\x03\x04"):
+                return "docx"
+        except OSError:
+            pass
+    return "docx"
+
+
+def guess_mimetype(ext):
+    return {
+        "pdf": "application/pdf",
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "doc": "application/msword",
+        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "xls": "application/vnd.ms-excel",
+        "txt": "text/plain; charset=utf-8",
+        "rtf": "application/rtf",
+        "odt": "application/vnd.oasis.opendocument.text",
+        "csv": "text/csv; charset=utf-8",
+    }.get(ext, "application/octet-stream")
 
 
 @app.after_request
@@ -539,7 +598,37 @@ def download_file(filename):
     if not get_current_user():
         flash("Для скачивания документов необходимо зарегистрироваться", "info")
         return redirect("/register")
-    return send_from_directory(app.config['DOCS_FOLDER'], filename, as_attachment=True)
+
+    conn = get_db()
+    doc = conn.execute("SELECT * FROM documents WHERE filename = ?", (filename,)).fetchone()
+    conn.close()
+
+    filepath = os.path.join(app.config['DOCS_FOLDER'], filename)
+    if not os.path.exists(filepath):
+        abort(404)
+
+    original_name = doc["original_name"] if doc and "original_name" in doc.keys() else None
+    ext = infer_doc_ext(filename, filepath, original_name)
+
+    if original_name:
+        download_name = clean_download_name(original_name)
+        if not download_name.lower().endswith("." + ext):
+            download_name = f"{download_name}.{ext}"
+    elif doc and doc["title"]:
+        base = clean_download_name(doc["title"])
+        download_name = base if base.lower().endswith("." + ext) else f"{base}.{ext}"
+    else:
+        base = filename.rsplit("_", 1)[0] if "_" in filename else filename
+        base = clean_download_name(base)
+        download_name = f"{base}.{ext}"
+
+    return send_from_directory(
+        app.config['DOCS_FOLDER'],
+        filename,
+        as_attachment=True,
+        download_name=download_name,
+        mimetype=guess_mimetype(ext),
+    )
 
 
 @app.route("/uploads/<path:filename>")
@@ -810,18 +899,25 @@ def admin_delete_market(id):
 @app.route("/admin/upload_document", methods=["POST"])
 @admin_required
 def admin_upload_document():
-    title = request.form.get("title")
-    description = request.form.get("description")
+    title = (request.form.get("title") or "").strip()
+    description = (request.form.get("description") or "").strip()
     file = request.files.get("file")
 
-    if file and title:
-        filename = secure_filename(file.filename)
-        filename = f"{int(datetime.now().timestamp())}_{filename}"
-        file.save(os.path.join(app.config['DOCS_FOLDER'], filename))
+    if file and file.filename and title:
+        original_name = os.path.basename(file.filename).strip()
+        ext = original_name.rsplit(".", 1)[-1].lower() if "." in original_name else ""
+        if ext not in ALLOWED_DOC_EXTS:
+            flash("Недопустимый формат файла. Разрешены: doc, docx, pdf, xls, xlsx, txt, rtf, odt, csv.", "error")
+            return redirect("/admin")
+
+        disk_filename = f"{int(datetime.now().timestamp())}_{secrets.token_hex(4)}.{ext}"
+        file.save(os.path.join(app.config['DOCS_FOLDER'], disk_filename))
 
         conn = get_db()
-        conn.execute("INSERT INTO documents (title, description, filename) VALUES (?, ?, ?)",
-                     (title, description, filename))
+        conn.execute(
+            "INSERT INTO documents (title, description, filename, original_name) VALUES (?, ?, ?, ?)",
+            (title, description, disk_filename, original_name)
+        )
         conn.commit()
         conn.close()
         flash("Документ загружен", "success")
