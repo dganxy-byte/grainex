@@ -31,12 +31,21 @@
 </style>
 
 <div class="mobile-market">
-  {% for c in currencies %}
-    <span><span class="mm-label">{{ c['name'] }}</span><b>{{ c['price'] }}</b></span>
-  {% endfor %}
-  {% for g in grains %}
-    <span><span class="mm-label">{{ g['name'] }}</span><b>{{ g['price'] }}</b></span>
-  {% endfor %}
+  <div class="mm-ticker">
+    <div class="mm-ticker-track">
+      {% for g in grains %}
+        <span><span class="mm-label">{{ g['name'] }}</span><b>{{ g['price'] }}</b></span>
+      {% endfor %}
+      {% for g in grains %}
+        <span><span class="mm-label">{{ g['name'] }}</span><b>{{ g['price'] }}</b></span>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="mm-currencies">
+    {% for c in currencies %}
+      <span><span class="mm-label">{{ c['name'] }}</span><b>{{ c['price'] }}</b></span>
+    {% endfor %}
+  </div>
 </div>
 
 <section class="hero">
@@ -62,6 +71,7 @@
 <div class="adv-modal-overlay" id="advSearchModal" onclick="if(event.target===this) closeAdvSearch()">
   <div class="adv-modal">
     <h3>Расширенный поиск</h3>
+
     <label>Регион</label>
     <input type="text" name="region" form="mainSearchForm" placeholder="Например: Липецк" value="{{ region }}">
 
@@ -161,18 +171,22 @@
         <h3 class="card-title">
           <a href="{{ url_for('listing_detail', listing_id=l['id']) }}">{{ l['volume'] }} — {{ l['culture'] }}</a>
         </h3>
+
         {% if l['grade'] or l['moisture'] %}
           <div class="chips">
             {% if l['grade'] %}<span class="chip gold">Класс: {{ l['grade'] }}</span>{% endif %}
             {% if l['moisture'] %}<span class="chip blue">Влажность: {{ l['moisture'] }}</span>{% endif %}
           </div>
         {% endif %}
+
         <div class="card-meta">📍 {{ l['region'] }}</div>
         <div class="card-meta">🏢 {{ l['company'] }}</div>
+
         <div class="price-row">
           <span class="price">{{ l['price'] }}</span>
           <span class="views-count">👁️ {{ l['views'] }}</span>
         </div>
+
         <div class="card-actions">
           <a href="{{ url_for('listing_detail', listing_id=l['id']) }}" class="btn btn-outline btn-sm">Подробнее</a>
           <a href="tel:{{ l['contact'] }}" class="btn btn-primary btn-sm">📞 Связаться</a>

@@ -226,7 +226,10 @@ footer strong{color:var(--ink)}
     display: flex; align-items: center; gap: 8px; margin-left: auto; order: 2;
   }
   .mobile-auth .mobile-login { font-size: 14px; color: var(--muted); padding: 6px 8px; }
-  .mobile-auth .mobile-reg { padding: 8px 12px; font-size: 14px; }
+  .mobile-auth .mobile-reg {
+    padding: 8px 14px; font-size: 14px; border-radius: 10px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
   .nav-auth-desk { display: none !important; }
 
   .main-nav {
@@ -237,14 +240,37 @@ footer strong{color:var(--ink)}
 
   .market-widget { display: none; }
 
-  .mobile-market {
-    display: flex; gap: 12px; overflow-x: auto; white-space: nowrap;
+    .mobile-market {
+    display: flex; flex-direction: column; gap: 6px;
     background: #fff; border: 1px solid var(--line); border-radius: 12px;
-    padding: 10px 14px; margin: 0 0 14px; font-size: 13px;
-    box-shadow: var(--shadow-sm); -webkit-overflow-scrolling: touch;
+    padding: 10px 14px; margin: 14px 0 4px; box-shadow: var(--shadow-sm);
+    overflow: hidden;
   }
-  .mobile-market .mm-label { color: var(--muted); margin-right: 4px; }
-  .mobile-market b { color: var(--ink); }
+  .mm-ticker {
+    display: flex; align-items: center; gap: 18px;
+    white-space: nowrap; overflow: hidden;
+    position: relative; height: 24px;
+  }
+  .mm-ticker-track {
+    display: inline-flex; gap: 18px;
+    animation: mm-scroll 26s linear infinite;
+    will-change: transform;
+  }
+  .mm-ticker-track:hover { animation-play-state: paused; }
+  .mm-ticker span { font-size: 13px; }
+  .mm-ticker .mm-label { color: var(--muted); margin-right: 4px; }
+  .mm-ticker b { color: var(--ink); }
+  @keyframes mm-scroll {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+  }
+  .mm-currencies {
+    display: flex; gap: 14px; flex-wrap: wrap;
+    border-top: 1px solid var(--line); padding-top: 8px;
+    font-size: 13px;
+  }
+  .mm-currencies .mm-label { color: var(--muted); margin-right: 4px; }
+  .mm-currencies b { color: var(--ink); }
 }
 </style>
 </head>
