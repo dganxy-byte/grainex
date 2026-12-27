@@ -162,6 +162,17 @@
   {% endif %}
 </div>
 
+<div style="margin-top:40px; padding:20px; border:1px solid #fecaca; background:#fef2f2; border-radius:12px;">
+  <h3 style="margin:0 0 6px; color:#991b1b; font-size:16px;">Удаление аккаунта</h3>
+  <p style="margin:0 0 12px; color:#7f1d1d; font-size:14px;">
+    Аккаунт, все ваши объявления, фото и клиенты CRM будут удалены без возможности восстановления.
+  </p>
+  <form method="post" action="/delete_account" onsubmit="return confirm('Точно удалить аккаунт и все объявления? Это действие необратимо.');">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-danger">Удалить аккаунт</button>
+  </form>
+</div>
+
 <script>
   function showTab(name) {
     const activeDiv = document.getElementById('tab-active');

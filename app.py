@@ -378,9 +378,22 @@ def index():
     listings = conn.execute(query, params).fetchall()
     currencies = conn.execute("SELECT * FROM market_data WHERE type = 'currency'").fetchall()
     grains = conn.execute("SELECT * FROM market_data WHERE type = 'grain'").fetchall()
-    cultures = [r["culture"] for r in conn.execute(
+
+    base_cultures = [
+        "Пшеница", "Кукуруза", "Ячмень", "Подсолнечник", "Овёс", "Рожь",
+        "Рапс", "Горох", "Нут", "Чечевица", "Лён", "Просо", "Сорго",
+        "Гречиха", "Тритикале", "Соя", "Рис", "Смесь зерновых"
+    ]
+    db_cultures = [r["culture"] for r in conn.execute(
         "SELECT DISTINCT culture FROM listings WHERE (status IS NULL OR status = 'active') AND culture IS NOT NULL AND culture != '' ORDER BY culture"
     ).fetchall()]
+    cultures = list(base_cultures)
+    existing_lower = {c.lower() for c in cultures}
+    for c in db_cultures:
+        if c and c.lower() not in existing_lower:
+            cultures.append(c)
+            existing_lower.add(c.lower())
+
     conn.close()
 
     today = datetime.now().strftime("%d.%m.%Y")
@@ -732,6 +745,33 @@ def dashboard():
     ).fetchall()
     conn.close()
     return render_template("dashboard.html", listings=listings, archived_listings=archived_listings)
+
+
+@app.route("/delete_account", methods=["POST"])
+def delete_account():
+    user = get_current_user()
+    if not user:
+        return redirect("/login")
+    if user["is_admin"]:
+        flash("Аккаунт администратора удалить нельзя.", "error")
+        return redirect("/dashboard")
+
+    conn = get_db()
+    listings = conn.execute(
+        "SELECT * FROM listings WHERE user_id = ?", (user["id"],)
+    ).fetchall()
+    for l in listings:
+        for col in ("photo", "photo2", "photo3", "photo4"):
+            delete_photo_file(l[col])
+    conn.execute("DELETE FROM listings WHERE user_id = ?", (user["id"],))
+    conn.execute("DELETE FROM crm_clients WHERE agent_id = ?", (user["id"],))
+    conn.execute("DELETE FROM users WHERE id = ?", (user["id"],))
+    conn.commit()
+    conn.close()
+
+    session.pop("user_id", None)
+    flash("Аккаунт и все ваши данные удалены.", "info")
+    return redirect("/")
 
 
 # ---------- CRM ----------
