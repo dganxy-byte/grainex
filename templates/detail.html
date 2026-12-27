@@ -19,6 +19,12 @@
     font-weight: 700; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.3);
   }
   .inline-form { display:inline; }
+  .deal-badge {
+    display: inline-block; padding: 4px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase;
+  }
+  .deal-sell { background: #dcfce7; color: #166534; }
+  .deal-buy { background: #fef3c7; color: #92400e; }
 </style>
 
 {% set keys = listing.keys() %}
@@ -28,10 +34,17 @@
 {% set photo4 = listing['photo4'] if 'photo4' in keys else '' %}
 {% set contact_email = listing['contact_email'] if 'contact_email' in keys else '' %}
 {% set contact_telegram = listing['contact_telegram'] if 'contact_telegram' in keys else '' %}
+{% set deal_type = listing['deal_type'] if 'deal_type' in keys else 'sell' %}
+{% set base = listing['base'] if 'base' in keys else '' %}
 
 <div style="margin-top:24px"><a href="/">← Назад к витрине</a></div>
 <article class="detail-card">
-  <span class="culture-badge">{{ listing['culture'] }}</span>
+  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+    <span class="deal-badge {{ 'deal-buy' if (deal_type or 'sell') == 'buy' else 'deal-sell' }}">
+      {{ 'КУПЛЮ' if (deal_type or 'sell') == 'buy' else 'ПРОДАМ' }}
+    </span>
+    <span class="culture-badge">{{ listing['culture'] }}</span>
+  </div>
   <h1 style="margin-top:14px">{{ listing['volume'] }} — {{ listing['culture'] }}</h1>
   <div class="card-meta">🏢 {{ listing['company'] }} · 📍 {{ listing['region'] }} · 👁️ {{ listing['views'] }} просмотров</div>
 
@@ -75,9 +88,10 @@
 
   <div class="detail-grid">
     <div class="detail-item"><div class="label">Объём</div><div class="value">{{ listing['volume'] }}</div></div>
-    <div class="detail-item"><div class="label">Цена</div><div class="value" style="color:#003f82">{{ listing['price'] }}</div></div>
+    <div class="detail-item"><div class="label">{% if (deal_type or 'sell') == 'buy' %}Цена закупки{% else %}Цена продажи{% endif %}</div><div class="value" style="color:#003f82">{{ listing['price'] }}</div></div>
     {% if listing['grade'] %}<div class="detail-item"><div class="label">Класс</div><div class="value">{{ listing['grade'] }}</div></div>{% endif %}
     {% if listing['moisture'] %}<div class="detail-item"><div class="label">Влажность</div><div class="value">{{ listing['moisture'] }}</div></div>{% endif %}
+    {% if base %}<div class="detail-item"><div class="label">Базис поставки</div><div class="value">{{ base }}</div></div>{% endif %}
   </div>
 
   {% if listing['description'] %}

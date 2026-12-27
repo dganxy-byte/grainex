@@ -9,6 +9,12 @@
   }
   .dash-tab.active { background: #003f82; color: #fff; border-color: #003f82; }
   .inline-form { display: inline; }
+  .deal-badge {
+    display: inline-block; padding: 4px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase;
+  }
+  .deal-sell { background: #dcfce7; color: #166534; }
+  .deal-buy { background: #fef3c7; color: #92400e; }
 </style>
 
 <div style="margin-top:40px"></div>
@@ -33,6 +39,8 @@
   {% if listings %}
     <div class="grid">
       {% for l in listings %}
+        {% set dt = l['deal_type'] if 'deal_type' in l.keys() and l['deal_type'] else 'sell' %}
+        {% set b = l['base'] if 'base' in l.keys() else '' %}
         <article class="listing-card">
           <div style="margin:-20px -20px 14px -20px; height:180px; overflow:hidden; border-radius:14px 14px 0 0; background:linear-gradient(135deg,#f8fafc 0%,#e0f2fe 100%); border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:center;">
             {% if l['photo'] %}
@@ -45,16 +53,22 @@
           </div>
 
           <div class="card-top">
-            <span class="culture-badge">{{ l['culture'] }}</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <span class="deal-badge {{ 'deal-buy' if dt == 'buy' else 'deal-sell' }}">
+                {{ 'КУПЛЮ' if dt == 'buy' else 'ПРОДАМ' }}
+              </span>
+              <span class="culture-badge">{{ l['culture'] }}</span>
+            </div>
           </div>
           <h3 class="card-title">
             <a href="{{ url_for('listing_detail', listing_id=l['id']) }}">{{ l['volume'] }} — {{ l['culture'] }}</a>
           </h3>
 
-          {% if l['grade'] or l['moisture'] %}
+          {% if l['grade'] or l['moisture'] or b %}
             <div class="chips">
               {% if l['grade'] %}<span class="chip gold">Класс: {{ l['grade'] }}</span>{% endif %}
               {% if l['moisture'] %}<span class="chip blue">Влажность: {{ l['moisture'] }}</span>{% endif %}
+              {% if b %}<span class="chip">Базис: {{ b }}</span>{% endif %}
             </div>
           {% endif %}
 
@@ -90,6 +104,8 @@
   {% if archived_listings %}
     <div class="grid">
       {% for l in archived_listings %}
+        {% set dt = l['deal_type'] if 'deal_type' in l.keys() and l['deal_type'] else 'sell' %}
+        {% set b = l['base'] if 'base' in l.keys() else '' %}
         <article class="listing-card" style="opacity:0.85;">
           <div style="margin:-20px -20px 14px -20px; height:180px; overflow:hidden; border-radius:14px 14px 0 0; background:linear-gradient(135deg,#f8fafc 0%,#e2e8f0 100%); border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:center;">
             {% if l['photo'] %}
@@ -102,12 +118,23 @@
           </div>
 
           <div class="card-top" style="align-items:center;">
-            <span class="culture-badge">{{ l['culture'] }}</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <span class="deal-badge {{ 'deal-buy' if dt == 'buy' else 'deal-sell' }}">
+                {{ 'КУПЛЮ' if dt == 'buy' else 'ПРОДАМ' }}
+              </span>
+              <span class="culture-badge">{{ l['culture'] }}</span>
+            </div>
             <span class="stage-badge" style="background:#f1f5f9; color:#64748b;">В архиве</span>
           </div>
           <h3 class="card-title">
             <a href="{{ url_for('listing_detail', listing_id=l['id']) }}">{{ l['volume'] }} — {{ l['culture'] }}</a>
           </h3>
+
+          {% if b %}
+            <div class="chips">
+              <span class="chip">Базис: {{ b }}</span>
+            </div>
+          {% endif %}
 
           <div class="card-meta">📍 {{ l['region'] }} · 👁️ {{ l['views'] }} просмотров</div>
           <div class="price-row"><span class="price">{{ l['price'] }}</span></div>
