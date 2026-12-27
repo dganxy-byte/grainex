@@ -141,12 +141,14 @@ def init_db():
     for col, col_type in [
         ("contact_email", "TEXT"), ("contact_telegram", "TEXT"),
         ("photo", "TEXT"), ("photo2", "TEXT"), ("photo3", "TEXT"), ("photo4", "TEXT"),
-        ("status", "TEXT DEFAULT 'active'")
+        ("status", "TEXT DEFAULT 'active'"),
+        ("deal_type", "TEXT DEFAULT 'sell'"), ("base", "TEXT")
     ]:
         if col not in cols:
             conn.execute(f"ALTER TABLE listings ADD COLUMN {col} {col_type}")
 
     conn.execute("UPDATE listings SET status = 'active' WHERE status IS NULL")
+    conn.execute("UPDATE listings SET deal_type = 'sell' WHERE deal_type IS NULL OR deal_type = ''")
 
     # Миграция таблицы documents: добавляем original_name
     doc_cols = [r[1] for r in conn.execute("PRAGMA table_info(documents)").fetchall()]
@@ -168,12 +170,12 @@ def init_db():
         )
 
     if not conn.execute("SELECT * FROM market_data").fetchone():
-        conn.execute("INSERT INTO market_data (type, name, price, change_val, trend) VALUES (?, ?, ?, ?, ?)", ('currency', 'USD', '90,45', '+0,15', 'up'))
-        conn.execute("INSERT INTO market_data (type, name, price, change_val, trend) VALUES (?, ?, ?, ?, ?)", ('currency', 'EUR', '98,20', '-0,30', 'down'))
-        conn.execute("INSERT INTO market_data (type, name, price, change_val, trend) VALUES (?, ?, ?, ?, ?)", ('currency', 'CNY', '12,48', '+0,05', 'up'))
-        conn.execute("INSERT INTO market_data (type, name, price, change_val, trend) VALUES (?, ?, ?, ?, ?)", ('grain', 'Пшеница 3 кл.', '15 200 ₽/т', '+1,2%', 'up'))
-        conn.execute("INSERT INTO market_data (type, name, price, change_val, trend) VALUES (?, ?, ?, ?, ?)", ('grain', 'Пшеница 4 кл.', '13 800 ₽/т', '-0,5%', 'down'))
-        conn.execute("INSERT INTO market_data (type, name, price, change_val, trend) VALUES (?, ?, ?, ?, ?)", ('grain', 'Кукуруза', '12 800 ₽/т', '0,0%', 'flat'))
+        conn.execute("INSERT INTO market_data (type, name, price, change_val, trend) VALUES (?, ?, ?, ?, ?)", ('currency', 'USD', '81,90', '-0,14', 'down'))
+        conn.execute("INSERT INTO market_data (type, name, price, change_val, trend) VALUES (?, ?, ?, ?, ?)", ('currency', 'EUR', '87,60', '-0,01', 'down'))
+        conn.execute("INSERT INTO market_data (type, name, price, change_val, trend) VALUES (?, ?, ?, ?, ?)", ('currency', 'CNY', '12,24', '-0,02', 'down'))
+        conn.execute("INSERT INTO market_data (type, name, price, change_val, trend) VALUES (?, ?, ?, ?, ?)", ('grain', 'Пшеница 3 кл.', '11 840 ₽/т (центр, EXW)', '0,0%', 'flat'))
+        conn.execute("INSERT INTO market_data (type, name, price, change_val, trend) VALUES (?, ?, ?, ?, ?)", ('grain', 'Пшеница 4 кл.', '10 060 ₽/т (EXW)', '0,0%', 'flat'))
+        conn.execute("INSERT INTO market_data (type, name, price, change_val, trend) VALUES (?, ?, ?, ?, ?)", ('grain', 'Кукуруза', '9 890 ₽/т (центр)', '0,0%', 'flat'))
 
     conn.commit()
     conn.close()
@@ -299,6 +301,13 @@ def guess_mimetype(ext):
     }.get(ext, "application/octet-stream")
 
 
+def normalize_culture(value):
+    value = " ".join((value or "").strip().split())
+    if value:
+        value = value[0].upper() + value[1:]
+    return value
+
+
 @app.after_request
 def add_security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -332,7 +341,7 @@ def index():
     params = []
 
     if filter_culture:
-        query += " AND culture = ?"
+        query += " AND LOWER(culture) = LOWER(?)"
         params.append(filter_culture)
     if search_q:
         query += " AND (region LIKE ? OR company LIKE ? OR description LIKE ?)"
@@ -369,6 +378,9 @@ def index():
     listings = conn.execute(query, params).fetchall()
     currencies = conn.execute("SELECT * FROM market_data WHERE type = 'currency'").fetchall()
     grains = conn.execute("SELECT * FROM market_data WHERE type = 'grain'").fetchall()
+    cultures = [r["culture"] for r in conn.execute(
+        "SELECT DISTINCT culture FROM listings WHERE (status IS NULL OR status = 'active') AND culture IS NOT NULL AND culture != '' ORDER BY culture"
+    ).fetchall()]
     conn.close()
 
     today = datetime.now().strftime("%d.%m.%Y")
@@ -385,6 +397,7 @@ def index():
         today=today,
         currencies=currencies,
         grains=grains,
+        cultures=cultures,
     )
 
 
@@ -441,17 +454,22 @@ def add_listing():
                     if fn:
                         extra_filenames[i] = fn
 
+        deal_type = form.get("deal_type") if form.get("deal_type") in ("sell", "buy") else "sell"
+        culture = normalize_culture(form.get("culture"))
+        base = (form.get("base") or "").strip() or None
+
         conn = get_db()
         conn.execute("""INSERT INTO listings
             (culture, grade, moisture, volume, price, region, description, company,
-             contact, contact_email, contact_telegram, photo, photo2, photo3, photo4, user_id, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')""",
-            (form["culture"], form.get("grade"), form.get("moisture"), form["volume"],
+             contact, contact_email, contact_telegram, photo, photo2, photo3, photo4,
+             deal_type, base, user_id, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')""",
+            (culture, form.get("grade"), form.get("moisture"), form["volume"],
              form["price"], form["region"], form.get("description"), user["company"],
              contact or contact_email or contact_telegram,
              contact_email, contact_telegram,
              photo_filename, extra_filenames[0], extra_filenames[1], extra_filenames[2],
-             user["id"]))
+             deal_type, base, user["id"]))
         conn.commit()
         conn.close()
         flash("Объявление опубликовано", "success")
@@ -518,15 +536,20 @@ def edit_listing(listing_id):
             else:
                 extra_filenames = [listing["photo2"], listing["photo3"], listing["photo4"]]
 
+        deal_type = form.get("deal_type") if form.get("deal_type") in ("sell", "buy") else "sell"
+        culture = normalize_culture(form.get("culture"))
+        base = (form.get("base") or "").strip() or None
+
         conn.execute("""UPDATE listings SET culture=?, grade=?, moisture=?, volume=?,
                         price=?, region=?, description=?, contact=?, contact_email=?,
-                        contact_telegram=?, photo=?, photo2=?, photo3=?, photo4=? WHERE id=?""",
-                     (form["culture"], form.get("grade"), form.get("moisture"), form["volume"],
+                        contact_telegram=?, photo=?, photo2=?, photo3=?, photo4=?,
+                        deal_type=?, base=? WHERE id=?""",
+                     (culture, form.get("grade"), form.get("moisture"), form["volume"],
                       form["price"], form["region"], form.get("description"),
                       contact or contact_email or contact_telegram,
                       contact_email, contact_telegram,
                       photo_filename, extra_filenames[0], extra_filenames[1], extra_filenames[2],
-                      listing_id))
+                      deal_type, base, listing_id))
         conn.commit()
         conn.close()
         flash("Изменения сохранены", "success")
