@@ -8,7 +8,25 @@
     box-sizing: border-box; min-height: 46px;
   }
   .form-card input[type="file"] { padding: 9px; }
-  .form-card input[type="checkbox"] { width: auto; min-height: auto; padding: 0; margin: 0; }
+  .form-card input[type="checkbox"],
+  .form-card input[type="radio"] { width: auto; min-height: auto; padding: 0; margin: 0; }
+
+  .deal-toggle { display: flex; gap: 8px; margin-bottom: 4px; }
+  .deal-option { flex: 1; margin: 0; cursor: pointer; }
+  .deal-option input {
+    position: absolute; opacity: 0; width: 0; height: 0;
+    min-height: 0; padding: 0; margin: 0; border: 0;
+  }
+  .deal-option span {
+    display: flex; align-items: center; justify-content: center;
+    height: 46px; border: 1px solid #e2e8f0; border-radius: 10px;
+    font-size: 15px; font-weight: 600; color: #334155; background: #fff;
+    transition: all .15s ease;
+  }
+  .deal-option input:checked + span {
+    background: #003f82; color: #fff; border-color: #003f82;
+    box-shadow: 0 0 0 3px rgba(0,63,130,.12);
+  }
 </style>
 
 <div class="form-card" style="max-width: 600px;">
@@ -16,14 +34,47 @@
   <form method="post" enctype="multipart/form-data">
   <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
 
+    <label>Тип объявления</label>
+    <div class="deal-toggle">
+      <label class="deal-option">
+        <input type="radio" name="deal_type" value="sell" {% if (form.deal_type or 'sell') == 'sell' %}checked{% endif %}>
+        <span>Продам</span>
+      </label>
+      <label class="deal-option">
+        <input type="radio" name="deal_type" value="buy" {% if form.deal_type == 'buy' %}checked{% endif %}>
+        <span>Куплю</span>
+      </label>
+    </div>
+
     <div class="form-row">
       <div>
         <label>Культура</label>
-        <select name="culture">
-          {% for c in ['Пшеница','Кукуруза','Ячмень','Подсолнечник','Овёс','Рожь'] %}
-            <option value="{{ c }}" {% if form.culture == c %}selected{% endif %}>{{ c }}</option>
-          {% endfor %}
-        </select>
+        <input type="text" name="culture" list="cultures-list" placeholder="Например: Пшеница"
+               required maxlength="60" autocomplete="off" value="{{ form.culture or '' }}">
+        <datalist id="cultures-list">
+          <option value="Пшеница"></option>
+          <option value="Кукуруза"></option>
+          <option value="Ячмень"></option>
+          <option value="Подсолнечник"></option>
+          <option value="Овёс"></option>
+          <option value="Рожь"></option>
+          <option value="Рапс"></option>
+          <option value="Горох"></option>
+          <option value="Нут"></option>
+          <option value="Чечевица"></option>
+          <option value="Лён"></option>
+          <option value="Просо"></option>
+          <option value="Сорго"></option>
+          <option value="Гречиха"></option>
+          <option value="Тритикале"></option>
+          <option value="Соя"></option>
+          <option value="Рис"></option>
+          <option value="Вика"></option>
+          <option value="Горчица"></option>
+          <option value="Сафлор"></option>
+          <option value="Смесь зерновых"></option>
+        </datalist>
+        <div class="hint">Выберите из подсказок или впишите свою культуру</div>
       </div>
       <div>
         <label>Класс / Сорт</label>
@@ -44,7 +95,7 @@
 
     <div class="form-row">
       <div>
-        <label>Цена (число, ₽/т)</label>
+        <label id="priceLabel">{% if form.deal_type == 'buy' %}Цена закупки (₽/т){% else %}Цена продажи (₽/т){% endif %}</label>
         <input type="text" name="price" placeholder="15000" required value="{{ form.price or '' }}">
       </div>
       <div>
@@ -52,6 +103,15 @@
         <input type="text" name="region" placeholder="Липецк" required value="{{ form.region or '' }}">
       </div>
     </div>
+
+    <label>Базис поставки</label>
+    <select name="base">
+      <option value="" {% if not form.base %}selected{% endif %}>Не указан</option>
+      {% for b in ['EXW','FCA','CPT','CIP','DAP','DPU','DDP','FAS','FOB','CFR','CIF'] %}
+        <option value="{{ b }}" {% if form.base == b %}selected{% endif %}>{{ b }}</option>
+      {% endfor %}
+    </select>
+    <div class="hint">Необязательно. Условия поставки по Инкотермс</div>
 
     <label>Описание</label>
     <textarea name="description" placeholder="Условия поставки...">{{ form.description or '' }}</textarea>
@@ -107,6 +167,16 @@
 
     noPhotoCheck.addEventListener('change', syncPhoto);
     syncPhoto();
+
+    const priceLabel = document.getElementById('priceLabel');
+    document.querySelectorAll('input[name="deal_type"]').forEach(function(radio) {
+      radio.addEventListener('change', function() {
+        if (!priceLabel) return;
+        priceLabel.textContent = (radio.value === 'buy' && radio.checked)
+          ? 'Цена закупки (₽/т)'
+          : (radio.checked ? 'Цена продажи (₽/т)' : priceLabel.textContent);
+      });
+    });
   })();
 </script>
 {% endblock %}
