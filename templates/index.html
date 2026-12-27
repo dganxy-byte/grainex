@@ -53,7 +53,6 @@
     Экосистема для торговли зерном
   </div>
   <h1 style="margin-top: 0;">Найдите покупателя или продавца</h1>
-  <p>Тысячи актуальных лотов от проверенных компаний. Прямые контакты.</p>
 
   <form id="mainSearchForm" method="get" action="/" class="hero-search">
     <select name="culture">
@@ -124,7 +123,7 @@
       {% for c in currencies %}
         <div class="market-item">
           <span class="name">{{ c['name'] }}</span>
-          <span><span class="price-val">{{ c['price'] }}</span><span class="change {{ c['trend'] }}">{{ c['change_val'] }}</span></span>
+          <span><span class="price-val">{{ c['price'] }}</span>{% if c['change_val'] %}<span class="change {{ c['trend'] }}">{{ c['change_val'] }}</span>{% endif %}</span>
         </div>
       {% endfor %}
     </div>
@@ -133,7 +132,7 @@
   <div class="market-card">
     <div class="market-header">
       <h3>🌾 Индексы цен на зерно</h3>
-      <span class="market-date">Экспорт (FOB)</span>
+     <span class="market-date">Внутренний рынок (EXW)</span>
     </div>
     <div class="market-list">
       {% for g in grains %}
