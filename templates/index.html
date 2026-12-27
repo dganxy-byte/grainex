@@ -25,8 +25,21 @@
   }
   .adv-modal-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
   .adv-modal-actions button, .adv-modal-actions a { flex: 1; min-width: 120px; }
+
+  /* Отступ под заголовком hero вместо удалённого подзаголовка */
+  .hero h1 { margin-top: 0 !important; margin-bottom: 26px !important; }
+
+  /* Бейджи типа сделки */
+  .deal-badge {
+    display: inline-block; padding: 4px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase;
+  }
+  .deal-sell { background: #dcfce7; color: #166534; }
+  .deal-buy { background: #fef3c7; color: #92400e; }
+
   @media(max-width: 640px) {
     .adv-link-btn { height: 44px; font-size: 14px; }
+    .hero h1 { margin-bottom: 20px !important; }
   }
 </style>
 
@@ -52,13 +65,13 @@
   <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 2px; opacity: 0.85; margin-top: 0; margin-bottom: 4px; font-weight: 600; position: relative;">
     Экосистема для торговли зерном
   </div>
-  <h1 style="margin-top: 0;">Найдите покупателя или продавца</h1>
+  <h1>Найдите покупателя или продавца</h1>
 
   <form id="mainSearchForm" method="get" action="/" class="hero-search">
     <select name="culture">
       <option value="">Все культуры</option>
-      {% for c in ['Пшеница','Кукуруза','Ячмень','Подсолнечник','Овёс','Рожь'] %}
-        <option value="{{ c }}" {% if current_filter == c %}selected{% endif %}>{{ c }}</option>
+      {% for c in cultures or [] %}
+        <option value="{{ c }}" {% if current_filter and current_filter|lower == c|lower %}selected{% endif %}>{{ c }}</option>
       {% endfor %}
     </select>
     <input name="q" placeholder="Регион" value="{{ search_q }}">
@@ -132,13 +145,13 @@
   <div class="market-card">
     <div class="market-header">
       <h3>🌾 Индексы цен на зерно</h3>
-     <span class="market-date">Внутренний рынок (EXW)</span>
+      <span class="market-date">Внутренний рынок (EXW)</span>
     </div>
     <div class="market-list">
       {% for g in grains %}
         <div class="market-item">
           <span class="name">{{ g['name'] }}</span>
-          <span><span class="price-val">{{ g['price'] }}</span><span class="change {{ g['trend'] }}">{{ g['change_val'] }}</span></span>
+          <span><span class="price-val">{{ g['price'] }}</span>{% if g['change_val'] %}<span class="change {{ g['trend'] }}">{{ g['change_val'] }}</span>{% endif %}</span>
         </div>
       {% endfor %}
     </div>
@@ -165,16 +178,22 @@
         </div>
 
         <div class="card-top">
-          <span class="culture-badge">{{ l['culture'] }}</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <span class="deal-badge {{ 'deal-buy' if (l['deal_type'] or 'sell') == 'buy' else 'deal-sell' }}">
+              {{ 'КУПЛЮ' if (l['deal_type'] or 'sell') == 'buy' else 'ПРОДАМ' }}
+            </span>
+            <span class="culture-badge">{{ l['culture'] }}</span>
+          </div>
         </div>
         <h3 class="card-title">
           <a href="{{ url_for('listing_detail', listing_id=l['id']) }}">{{ l['volume'] }} — {{ l['culture'] }}</a>
         </h3>
 
-        {% if l['grade'] or l['moisture'] %}
+        {% if l['grade'] or l['moisture'] or l['base'] %}
           <div class="chips">
             {% if l['grade'] %}<span class="chip gold">Класс: {{ l['grade'] }}</span>{% endif %}
             {% if l['moisture'] %}<span class="chip blue">Влажность: {{ l['moisture'] }}</span>{% endif %}
+            {% if l['base'] %}<span class="chip">Базис: {{ l['base'] }}</span>{% endif %}
           </div>
         {% endif %}
 
