@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}Чат с {{ other['company'] }} — GrainEX{% endblock %}
+{% block content %}
+<style>
+  .chat-wrap { max-width: 760px; margin: 24px auto 40px; }
+
+  .chat-top {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .chat-user { display: flex; align-items: center; gap: 12px; }
+  .chat-avatar {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: #e2ecf7; color: #003f82;
+    font-weight: 800; font-size: 17px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .chat-title { margin: 0; font-size: 19px; line-height: 1.2; }
+  .chat-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+  .role-mini {
+    display: inline-block; padding: 2px 8px; border-radius: 6px;
+    font-size: 11px; font-weight: 700; background: #fef3c7; color: #92400e;
+    margin-left: 6px; vertical-align: middle;
+  }
+
+  /* Окно чата */
+  .chat-box {
+    background: #f1f5f9;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 16px 14px;
+    display: flex; flex-direction: column; gap: 6px;
+    min-height: 240px; max-height: 62vh; overflow-y: auto;
+  }
+
+  .chat-empty {
+    margin: auto; text-align: center; color: var(--muted);
+    font-size: 14px; padding: 24px 12px;
+  }
+
+  /* Строки и пузыри */
+  .bubble-row { display: flex; width: 100%; }
+  .bubble-row.mine { justify-content: flex-end; }
+  .bubble-row.theirs { justify-content: flex-start; }
+
+  .bubble {
+    display: flex; flex-direction: column;
+    max-width: 78%; width: fit-content;
+    padding: 8px 12px 6px;
+    border-radius: 16px;
+    text-align: left;
+    font-size: 15px; line-height: 1.42;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+
+  .bubble-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .bubble-time {
+    font-size: 11px;
+    line-height: 1;
+    margin-top: 4px;
+    align-self: flex-end;
+    white-space: nowrap;
+  }
+
+  /* Мои сообщения — приглушённый полупрозрачный синий */
+  .bubble-row.mine .bubble {
+    background: rgba(0, 63, 130, 0.72);
+    color: #ffffff;
+    border-bottom-right-radius: 5px;
+  }
+  .bubble-row.mine .bubble-time { color: rgba(255, 255, 255, 0.75); }
+
+  /* Входящие — светлые, аккуратные */
+  .bubble-row.theirs .bubble {
+    background: #ffffff;
+    color: var(--ink);
+    border: 1px solid #e2e8f0;
+    border-bottom-left-radius: 5px;
+  }
+  .bubble-row.theirs .bubble-time { color: #94a3b8; }
+
+  /* Панель ввода */
+  .chat-composer {
+    margin-top: 12px;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 8px;
+    display: flex; align-items: flex-end; gap: 8px;
+    box-shadow: var(--shadow-sm);
+  }
+  .chat-composer textarea {
+    flex: 1;
+    width: auto;
+    min-height: 42px;
+    max-height: 120px;
+    padding: 9px 10px;
+    margin: 0;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent;
+    resize: none;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--ink);
+  }
+  .chat-composer textarea:focus {
+    outline: none;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  .chat-send {
+    height: 42px;
+    padding: 0 16px;
+    border-radius: 12px;
+    border: 0;
+    background: rgba(0, 63, 130, 0.78);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .chat-send:hover { background: rgba(0, 43, 94, 0.88); }
+
+  .chat-hint {
+    font-size: 12px; color: var(--muted);
+    margin-top: 6px; padding-left: 4px;
+  }
+
+  .chat-note {
+    background: #fef3c7; border: 1px solid #fde68a; color: #92400e;
+    padding: 12px 14px; border-radius: 12px; font-size: 14px; margin-top: 12px;
+  }
+
+  @media (max-width: 640px) {
+    .chat-box { padding: 12px 10px; border-radius: 14px; }
+    .bubble { max-width: 86%; font-size: 14.5px; }
+    .chat-composer { border-radius: 14px; }
+    .chat-send { padding: 0 14px; }
+  }
+</style>
+
+<div style="margin-bottom:14px;"><a href="/messages">← Все сообщения</a></div>
+
+<div class="chat-wrap">
+  <div class="chat-top">
+    <div class="chat-user">
+      <div class="chat-avatar">{{ (other['company'] or '?')[:1]|upper }}</div>
+      <div>
+        <h1 class="chat-title">
+          {{ other['company'] }}
+          {% if other['is_admin'] %}<span class="role-mini">Администрация</span>{% endif %}
+          {% if other['is_banned'] %}<span class="role-mini" style="background:#fee2e2; color:#991b1b;">Заблокирован</span>{% endif %}
+        </h1>
+        <div class="chat-sub">{{ other['country'] or 'Участник площадки' }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chat-box" id="chatBox">
+    {% if msgs %}
+      {% for m in msgs %}
+        {% set ts = m['created_at'] or '' %}
+        {% set t_fmt = ts[11:16] if ts|length >= 16 else ts %}
+        <div class="bubble-row {{ 'mine' if m['sender_id'] == current_user['id'] else 'theirs' }}">
+          <div class="bubble">
+            <div class="bubble-text">{{ m['body'] }}</div>
+            <span class="bubble-time">{{ t_fmt }}</span>
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="chat-empty">Сообщений пока нет — напишите первым.</div>
+    {% endif %}
+  </div>
+
+  {% if other['is_banned'] %}
+    <div class="chat-note">Пользователь заблокирован. Отправка новых сообщений недоступна.</div>
+  {% else %}
+    <form method="post" class="chat-composer">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <textarea name="body" id="msgInput" placeholder="Напишите сообщение..." required maxlength="4000" rows="1"></textarea>
+      <button type="submit" class="chat-send">Отправить</button>
+    </form>
+    <div class="chat-hint">Сообщение увидит только получатель</div>
+  {% endif %}
+</div>
+
+<script>
+  (function() {
+    const box = document.getElementById('chatBox');
+    if (box) box.scrollTop = box.scrollHeight;
+
+    const ta = document.getElementById('msgInput');
+    if (ta) {
+      const resize = function() {
+        ta.style.height = 'auto';
+        ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+      };
+      ta.addEventListener('input', resize);
+      resize();
+      ta.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          if (ta.form) ta.form.submit();
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}
