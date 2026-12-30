@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Все котировки — GrainEX{% endblock %}
+{% block content %}
+<style>
+  .quotes-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 28px 0 16px; }
+  .quotes-head h1 { margin: 0; font-size: 26px; }
+  .quotes-date { font-size: 13px; color: var(--muted); background: var(--bg); padding: 5px 12px; border-radius: 12px; font-weight: 600; }
+  .quotes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  @media (max-width: 768px) { .quotes-grid { grid-template-columns: 1fr; } }
+  .q-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow-sm); }
+  .q-card h2 { margin: 0 0 4px; font-size: 17px; }
+  .q-sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+  .q-list { display: flex; flex-direction: column; }
+  .q-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); gap: 10px; }
+  .q-row:last-child { border-bottom: 0; }
+  .q-name { font-weight: 600; color: var(--ink); }
+  .q-val { font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .q-change { font-size: 13px; font-weight: 700; margin-left: 8px; padding: 2px 8px; border-radius: 6px; white-space: nowrap; display: inline-block; }
+  .q-change.up { color: #047857; background: #d1fae5; }
+  .q-change.down { color: #b91c1c; background: #fee2e2; }
+  .q-change.flat { color: #475569; background: #f1f5f9; }
+  .quotes-note { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 18px; font-size: 14px; color: #334155; }
+  .quotes-note b { color: var(--ink); }
+  .quotes-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0 32px; }
+  .quotes-disclaimer { font-size: 12px; color: var(--muted); margin-top: 8px; }
+</style>
+
+<div style="margin-top:24px"><a href="/">← Назад на витрину</a></div>
+
+<div class="quotes-head">
+  <h1>Все котировки</h1>
+  <span class="quotes-date">На {{ today }}</span>
+</div>
+
+<div class="quotes-grid">
+  <div class="q-card">
+    <h2>💱 Курсы валют</h2>
+    <div class="q-sub">Официальные курсы ЦБ РФ</div>
+    <div class="q-list">
+      {% for c in currencies %}
+        <div class="q-row">
+          <span class="q-name">{{ c['name'] }}</span>
+          <span>
+            <span class="q-val">{{ c['price'] }}</span>
+            {% if c['change_val'] %}<span class="q-change {{ c['trend'] }}">{{ c['change_val'] }}</span>{% endif %}
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="q-card">
+    <h2>🌾 Цены на зерно</h2>
+    <div class="q-sub">Внутренний рынок, EXW центр РФ, с НДС</div>
+    <div class="q-list">
+      {% for g in grains %}
+        <div class="q-row">
+          <span class="q-name">{{ g['name'] }}</span>
+          <span>
+            <span class="q-val">{{ g['price'] }}</span>
+            {% if g['change_val'] %}<span class="q-change {{ g['trend'] }}">{{ g['change_val'] }}</span>{% endif %}
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="quotes-note">
+  <b>Как читать:</b> курсы валют обновляются по будням (ЦБ РФ), цены на зерно — по недельным индексам (внутренний рынок, EXW центр РФ). Значения индикативные и не являются офертой.
+</div>
+
+<div class="quotes-actions">
+  <a href="/calculator" class="btn btn-primary">Посчитать маржу сделки</a>
+  <a href="/" class="btn btn-outline">Смотреть лоты</a>
+</div>
+
+<div class="quotes-disclaimer">
+  Данные носят информационный характер. Перед сделкой уточняйте цены и условия у контрагента.
+</div>
+{% endblock %}

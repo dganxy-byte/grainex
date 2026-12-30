@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Сообщения — GrainEX{% endblock %}
+{% block content %}
+<style>
+  .msg-head { margin: 28px 0 16px; display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  .msg-head h1 { margin:0; font-size:26px; }
+  .msg-card { background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow-sm); padding:18px 20px; margin-bottom:12px; display:flex; align-items:center; gap:14px; text-decoration:none; color:inherit; transition:box-shadow .15s ease, transform .15s ease; }
+  .msg-card:hover { text-decoration:none; box-shadow:var(--shadow-md); transform:translateY(-1px); }
+  .msg-avatar { width:44px; height:44px; border-radius:50%; background:#e0f2fe; color:#003f82; font-weight:800; font-size:18px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .msg-main { flex:1; min-width:0; }
+  .msg-title { display:flex; align-items:center; gap:8px; font-weight:700; color:var(--ink); margin-bottom:2px; flex-wrap:wrap; }
+  .msg-last { color:var(--muted); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .msg-side { text-align:right; flex-shrink:0; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+  .msg-time { font-size:12px; color:var(--muted); }
+  .msg-unread { background:#dc2626; color:#fff; font-size:12px; font-weight:800; border-radius:12px; padding:2px 8px; min-width:22px; text-align:center; }
+  .admin-chat-card { background:linear-gradient(135deg,#e0f2fe 0%,#dbeafe 100%); border:1px solid #bfdbfe; border-radius:var(--radius); padding:18px 20px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; }
+  .admin-chat-card h3 { margin:0 0 4px; font-size:17px; color:#003f82; }
+  .admin-chat-card p { margin:0; font-size:14px; color:#334155; }
+  .msg-empty { text-align:center; padding:48px 20px; background:#fff; border:1px dashed var(--line); border-radius:var(--radius); color:var(--muted); }
+  .msg-empty h3 { margin:0 0 6px; color:var(--ink); }
+  .role-mini { display:inline-block; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; background:#fef3c7; color:#92400e; }
+</style>
+
+<div class="msg-head">
+  <h1>Сообщения</h1>
+  {% if unread_messages %}
+    <span style="font-size:13px; color:var(--muted); background:var(--bg); padding:4px 12px; border-radius:12px; font-weight:600;">Непрочитанных: {{ unread_messages }}</span>
+  {% endif %}
+</div>
+
+{% if admin and admin['id'] != current_user['id'] %}
+  <div class="admin-chat-card">
+    <div>
+      <h3>✉️ Чат с администрацией</h3>
+      <p>Вопросы по работе площадки, документам, блокировке или предложения — напишите напрямую.</p>
+    </div>
+    <a href="/messages/{{ admin['id'] }}" class="btn btn-primary">Написать администратору</a>
+  </div>
+{% elif admin and admin['id'] == current_user['id'] %}
+  <div class="admin-chat-card">
+    <div>
+      <h3>Вы администратор</h3>
+      <p>Пользователи могут писать вам здесь. Ответить можно в этом разделе.</p>
+    </div>
+  </div>
+{% endif %}
+
+{% if conversations %}
+  {% for c in conversations %}
+    {% set u = c['user'] %}
+    <a href="/messages/{{ u['id'] }}" class="msg-card">
+      <div class="msg-avatar">{{ (u['company'] or '?')[:1]|upper }}</div>
+      <div class="msg-main">
+        <div class="msg-title">
+          {{ u['company'] }}
+          {% if u['is_admin'] %}<span class="role-mini">Администрация</span>{% endif %}
+          {% if u['is_banned'] %}<span class="role-mini" style="background:#fee2e2; color:#991b1b;">Заблокирован</span>{% endif %}
+        </div>
+        <div class="msg-last">{{ c['last']['body'] }}</div>
+      </div>
+      <div class="msg-side">
+        <span class="msg-time">{{ c['last']['created_at'][:16] if c['last']['created_at'] else '' }}</span>
+        {% if c['unread'] %}<span class="msg-unread">{{ c['unread'] }}</span>{% endif %}
+      </div>
+    </a>
+  {% endfor %}
+{% else %}
+  <div class="msg-empty">
+    <h3>Пока нет переписок</h3>
+    <p>Чтобы написать участнику, откройте его объявление и нажмите «Написать сообщение». Или напишите администрации.</p>
+  </div>
+{% endif %}
+{% endblock %}

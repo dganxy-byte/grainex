@@ -41,6 +41,11 @@ a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
 .nav-user a{color:var(--muted);padding:6px 10px}
 .nav-logout:hover{color:var(--danger)!important}
 .admin-link { color: var(--warning) !important; font-weight: 800 !important; }
+.msg-badge {
+  display:inline-block; min-width:18px; padding:1px 6px; border-radius:10px;
+  background:#dc2626; color:#fff; font-size:11px; font-weight:800; text-align:center;
+  margin-left:4px; line-height:1.4;
+}
 
 /* Hero */
 .hero{background:linear-gradient(135deg,#002b5e 0%,#003f82 100%);
@@ -114,7 +119,6 @@ a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
 .form-card .subtitle{color:var(--muted);margin:0 0 24px;font-size:14px}
 label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px;color:var(--ink)}
 
-/* Единообразные поля и серые стрелки у select */
 input:not([type=file]):not([type=checkbox]):not([type=radio]),
 textarea,
 select{
@@ -232,7 +236,7 @@ footer strong{color:var(--ink)}
   }
   .nav-auth-desk { display: none !important; }
 
-    .main-nav {
+  .main-nav {
     order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto;
     gap: 4px;
     padding: 0 28px 4px 0;
@@ -247,7 +251,7 @@ footer strong{color:var(--ink)}
 
   .market-widget { display: none; }
 
-    .mobile-market {
+  .mobile-market {
     display: flex; flex-direction: column; gap: 6px;
     background: #fff; border: 1px solid var(--line); border-radius: 12px;
     padding: 10px 14px; margin: 14px 0 4px; box-shadow: var(--shadow-sm);
@@ -296,11 +300,13 @@ footer strong{color:var(--ink)}
     {% endif %}
     <nav class="main-nav">
       <a href="/" class="{% if request.path == '/' %}nav-active{% endif %}">Витрина</a>
-      <a href="/documents" class="{% if request.path.startswith('/documents') %}nav-active{% endif %}">Справочник экспортера</a>
+      <a href="/documents" class="{% if request.path.startswith('/documents') or request.path.startswith('/knowledge') %}nav-active{% endif %}">Справочник экспортера</a>
       <a href="/incoterms" class="{% if request.path.startswith('/incoterms') %}nav-active{% endif %}">Incoterms</a>
       <a href="/calculator" class="{% if request.path.startswith('/calculator') %}nav-active{% endif %}">Калькулятор</a>
+      <a href="/quotes" class="{% if request.path.startswith('/quotes') %}nav-active{% endif %}">Котировки</a>
       {% if current_user %}
         <a href="/crm" class="{% if request.path.startswith('/crm') %}nav-active{% endif %}">CRM</a>
+        <a href="/messages" class="{% if request.path.startswith('/messages') %}nav-active{% endif %}">Сообщения{% if unread_messages %} <span class="msg-badge">{{ unread_messages }}</span>{% endif %}</a>
         {% if current_user['is_admin'] %}
           <a href="/admin" class="admin-link {% if request.path.startswith('/admin') %}nav-active{% endif %}">⚙️ Админка</a>
         {% endif %}

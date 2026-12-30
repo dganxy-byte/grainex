@@ -109,6 +109,10 @@
   </div>
 
   <div style="margin-top:24px;padding-top:24px;border-top:1px solid #e5e7eb;display:flex;gap:10px;flex-wrap:wrap;">
+    {% if current_user and current_user['id'] != listing['user_id'] %}
+      <a href="/messages/{{ listing['user_id'] }}" class="btn btn-outline">✉️ Написать сообщение</a>
+    {% endif %}
+
     <form method="post" action="/crm/add_from_listing/{{ listing['id'] }}" class="inline-form">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
       <button type="submit" class="btn btn-primary" style="background:#059669">👥 Добавить в CRM</button>

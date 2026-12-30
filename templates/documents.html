@@ -1,40 +1,132 @@
 {% extends "base.html" %}
-{% block title %}Справочник экспортера — GrainEX{% endblock %}
+{% block title %}Справочник экспортёра — GrainEX{% endblock %}
 {% block content %}
-<div style="margin-top:40px"></div>
-<div class="section-head" style="margin-top:0">
+<style>
+  .acc { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); margin-bottom: 14px; overflow: hidden; }
+  .acc summary {
+    list-style: none; cursor: pointer; padding: 18px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; font-size: 18px; font-weight: 700; color: var(--ink); user-select: none;
+  }
+  .acc summary::-webkit-details-marker { display: none; }
+  .acc summary::after {
+    content: ''; width: 10px; height: 10px;
+    border-right: 2px solid #64748b; border-bottom: 2px solid #64748b;
+    transform: rotate(45deg); transition: transform .2s ease;
+    flex-shrink: 0; margin-left: 10px;
+  }
+  .acc[open] summary::after { transform: rotate(-135deg); }
+  .acc-title { display: inline-flex; align-items: center; gap: 10px; }
+  .acc-count { font-size: 13px; font-weight: 600; color: var(--muted); background: var(--bg); border-radius: 12px; padding: 3px 10px; }
+  .acc-body { padding: 4px 20px 20px; border-top: 1px solid var(--line); }
+
+  .doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; }
+  .doc-card {
+    background: #fff; border: 1px solid var(--line); border-left: 4px solid #003f82;
+    border-radius: 14px; padding: 20px; box-shadow: var(--shadow-sm);
+    display: flex; flex-direction: column;
+  }
+  .doc-badge {
+    display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+    background: #fef3c7; color: #92400e; border-radius: 20px; padding: 4px 12px;
+    font-size: 11px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .doc-card h3 { margin: 0 0 8px; font-size: 17px; line-height: 1.3; color: var(--ink); }
+  .doc-desc { color: var(--muted); font-size: 14px; margin: 0 0 14px; flex: 1; white-space: pre-wrap; }
+  .doc-date { font-size: 13px; color: var(--muted); padding-top: 12px; border-top: 1px solid var(--line); margin-bottom: 12px; }
+  .doc-download {
+    display: inline-flex; align-items: center; justify-content: center; width: 100%;
+    padding: 10px 14px; border-radius: 10px; background: var(--accent); color: #fff;
+    font-weight: 700; font-size: 14px;
+  }
+  .doc-download:hover { background: var(--accent-dark); text-decoration: none; }
+
+  .art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; }
+  .art-card {
+    background: #fff; border: 1px solid var(--line); border-left: 4px solid #0891b2;
+    border-radius: 14px; padding: 20px; box-shadow: var(--shadow-sm);
+    display: flex; flex-direction: column;
+  }
+  .art-badge {
+    display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+    background: #e0f2fe; color: #075985; border-radius: 20px; padding: 4px 12px;
+    font-size: 11px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .art-card h3 { margin: 0 0 8px; font-size: 17px; line-height: 1.3; }
+  .art-card h3 a { color: var(--ink); }
+  .art-card h3 a:hover { color: var(--accent); text-decoration: none; }
+  .art-desc { color: var(--muted); font-size: 14px; margin: 0 0 14px; flex: 1; }
+  .art-date { font-size: 13px; color: var(--muted); padding-top: 12px; border-top: 1px solid var(--line); margin-bottom: 12px; }
+  .art-read {
+    display: inline-flex; align-items: center; justify-content: center; width: 100%;
+    padding: 10px 14px; border-radius: 10px; background: #0e7490; color: #fff;
+    font-weight: 700; font-size: 14px;
+  }
+  .art-read:hover { background: #155e75; text-decoration: none; }
+
+  .folder-empty { padding: 20px 0 6px; color: var(--muted); font-size: 14px; }
+</style>
+
+<div class="section-head" style="margin-top:28px">
   <div>
-    <h1 style="margin:0 0 4px">Справочник экспортера</h1>
-    <p style="color:var(--muted); margin:0;">Полезные документы, шаблоны контрактов и инструкции по оформлению сделок.</p>
+    <h1 style="margin:0 0 6px">Справочник экспортера</h1>
+    <p style="margin:0; color:var(--muted)">Полезные документы, шаблоны контрактов и инструкции по оформлению сделок.</p>
   </div>
 </div>
 
-{% if documents %}
-  <div class="grid">
-    {% for d in documents %}
-      <article class="listing-card" style="border-left: 4px solid var(--accent);">
-        <div class="card-top">
-          <span class="culture-badge" style="background:#fef3c7; color:#92400e;">📄 Документ</span>
-        </div>
-        <h3 class="card-title">{{ d['title'] }}</h3>
-        <div class="card-meta" style="margin-bottom:12px;">{{ d['description'] or '' }}</div>
-        <div class="card-meta" style="font-size:12px;">Загружен: {{ d['uploaded_at'][:10] }}</div>
-        
-        <div class="card-actions">
-          {% if current_user %}
-            <a href="/download/{{ d['filename'] }}" class="btn btn-primary btn-sm" style="width:100%;">⬇️ Скачать</a>
-          {% else %}
-            <a href="/register" class="btn btn-primary btn-sm" style="width:100%; background:#059669;">🔒 Войти и скачать</a>
-          {% endif %}
-        </div>
-      </article>
-    {% endfor %}
+<details class="acc" id="docs">
+  <summary>
+    <span class="acc-title">📁 Документы <span class="acc-count">{{ documents|length }}</span></span>
+  </summary>
+  <div class="acc-body">
+    {% if documents %}
+      <div class="doc-grid">
+        {% for d in documents %}
+          <div class="doc-card">
+            <span class="doc-badge">📄 Документ</span>
+            <h3>{{ d['title'] }}</h3>
+            {% if d['description'] %}
+              <p class="doc-desc">{{ d['description'] }}</p>
+            {% endif %}
+            <div class="doc-date">Загружен: {{ d['uploaded_at'] }}</div>
+            <a href="/download/{{ d['filename'] }}" class="doc-download">⬇️ Скачать</a>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="folder-empty">Документов пока нет — загляните позже.</div>
+    {% endif %}
   </div>
-{% else %}
-  <div class="empty">
-    <div class="empty-icon">📁</div>
-    <h3>Пока нет документов</h3>
-    <p>Справочник пока пуст. Загляните позже.</p>
+</details>
+
+<details class="acc" id="knowledge">
+  <summary>
+    <span class="acc-title">📚 База знаний <span class="acc-count">{{ articles|length }}</span></span>
+  </summary>
+  <div class="acc-body">
+    {% if articles %}
+      <div class="art-grid">
+        {% for a in articles %}
+          <div class="art-card">
+            <span class="art-badge">📝 Статья</span>
+            <h3><a href="/knowledge/{{ a['id'] }}">{{ a['title'] }}</a></h3>
+            {% if a['description'] %}
+              <p class="art-desc">{{ a['description'] }}</p>
+            {% endif %}
+            <div class="art-date">Опубликовано: {{ a['created_at'] }}</div>
+            <a href="/knowledge/{{ a['id'] }}" class="art-read">Читать →</a>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="folder-empty">Статей пока нет — скоро появятся.</div>
+    {% endif %}
   </div>
-{% endif %}
+</details>
+
+<div style="margin-top:20px; display:flex; gap:10px; flex-wrap:wrap;">
+  <a href="/" class="btn btn-outline">← На главную</a>
+</div>
 {% endblock %}

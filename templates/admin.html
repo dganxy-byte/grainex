@@ -1,74 +1,385 @@
 {% extends "base.html" %}
-{% block title %}Админ-панель — GrainEX{% endblock %}
+{% block title %}Админка — GrainEX{% endblock %}
 {% block content %}
-<div style="margin-top:32px"></div>
-<h1 style="margin-bottom:24px">⚙️ Админ-панель</h1>
+<style>
+  .admin-section { margin-bottom: 40px; }
+  .admin-section h2 { margin: 0 0 6px; font-size: 20px; }
+  .admin-sub { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+  .admin-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 20px; margin-bottom: 16px; }
+  .admin-table { width: 100%; border-collapse: collapse; }
+  .admin-table th { background: var(--bg); padding: 8px 10px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  .admin-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: middle; }
+  .admin-table tr:last-child td { border-bottom: 0; }
+  .admin-table input, .admin-table select {
+    min-height: 32px; padding: 5px 8px; font-size: 13px;
+    border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink);
+    width: 100%; box-sizing: border-box;
+  }
+  .admin-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media(max-width: 720px) { .admin-grid-2 { grid-template-columns: 1fr; } }
+  .admin-inline { display: inline; }
+  .badge-role { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .role-admin { background: #fef3c7; color: #92400e; }
+  .role-user { background: #f1f5f9; color: #475569; }
+  .stat-pill { display: inline-block; padding: 4px 12px; border-radius: 12px; background: var(--bg); font-size: 13px; font-weight: 600; color: var(--muted); }
 
-<div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px; margin-bottom:20px;">
-  <div class="form-card" style="max-width:100%; margin:0;">
-    <h2>Добавить котировку</h2>
-    <form method="post" action="/admin/add_market">
-      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <label>Тип</label>
-      <select name="type">
-        <option value="currency">Валюта</option>
-        <option value="grain">Зерно</option>
-      </select>
-      <label>Название</label><input name="name" required>
-      <div class="form-row">
-        <div><label>Цена</label><input name="price" required></div>
-        <div><label>Изменение</label><input name="change_val"></div>
+  /* выпадающая секция пользователей */
+  .acc { background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow-sm); overflow:hidden; }
+  .acc summary {
+    list-style:none; cursor:pointer; padding:16px 20px;
+    display:flex; align-items:center; justify-content:space-between;
+    gap:12px; font-size:18px; font-weight:700; color:var(--ink); user-select:none;
+  }
+  .acc summary::-webkit-details-marker { display:none; }
+  .acc summary::after {
+    content:''; width:10px; height:10px;
+    border-right:2px solid #64748b; border-bottom:2px solid #64748b;
+    transform:rotate(45deg); transition:transform .2s ease;
+    flex-shrink:0; margin-left:10px;
+  }
+  .acc[open] summary::after { transform:rotate(-135deg); }
+  .acc-title { display:inline-flex; align-items:center; gap:10px; }
+  .acc-count { font-size:13px; font-weight:600; color:var(--muted); background:var(--bg); border-radius:12px; padding:3px 10px; }
+  .acc-body { padding:4px 20px 20px; border-top:1px solid var(--line); }
+
+  /* компактная таблица пользователей */
+  .users-table-wrap { overflow-x: auto; }
+  .u-cell-main { font-weight: 600; color: var(--ink); white-space: nowrap; }
+  .u-cell-sub { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .u-actions { display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; }
+  .u-actions .btn { padding: 5px 9px; font-size: 12px; border-radius: 8px; white-space: nowrap; }
+  .ban-pop {
+    margin-top: 6px; display: none; gap: 6px; align-items: center;
+  }
+  .ban-pop.open { display: flex; }
+  .ban-pop input[type="text"] {
+    width: 160px; min-height: 30px; padding: 4px 8px; font-size: 12px;
+  }
+  .ban-pop .btn { padding: 5px 9px; font-size: 12px; }
+  .ban-reason-note {
+    font-size: 11px; color: #7f1d1d; margin-top: 4px; white-space: normal; max-width: 200px;
+  }
+  .u-num { color: var(--muted); font-variant-numeric: tabular-nums; }
+</style>
+
+<div style="margin-top:32px">
+  <div class="section-head" style="margin-top:0">
+    <div>
+      <h1 style="margin:0 0 4px">Админка</h1>
+      <span class="stat-pill">
+        Пользователей: {{ users|length }} · Документов: {{ documents|length }} · Статей: {{ articles|length }} · Котировок: {{ market_data|length }}
+      </span>
+    </div>
+    <a href="/" class="btn btn-outline btn-sm">← На сайт</a>
+  </div>
+
+  <!-- ПОЛЬЗОВАТЕЛИ (свёрнуто) -->
+  <section class="admin-section">
+    <details class="acc" id="users">
+      <summary><span class="acc-title">👥 Пользователи <span class="acc-count">{{ users|length }}</span></span></summary>
+      <div class="acc-body">
+        <p class="admin-sub" style="margin-top:12px;">Нажмите «Забанить» — появится поле для причины, затем подтвердите.</p>
+        {% if users %}
+        <div class="users-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Пользователь</th>
+                <th>Объявл.</th>
+                <th>Статус</th>
+                <th>Действия</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for u in users %}
+              <tr>
+                <td class="u-num">{{ u['id'] }}</td>
+                <td>
+                  <div class="u-cell-main">
+                    {{ u['company'] }}
+                    {% if u['is_admin'] %}<span class="badge-role role-admin" style="margin-left:4px;">Админ</span>{% endif %}
+                  </div>
+                  <div class="u-cell-sub">{{ u['email'] }}{% if u['country'] %} · {{ u['country'] }}{% endif %}</div>
+                </td>
+                <td class="u-num">{{ u['listings_count'] }}</td>
+                <td>
+                  {% if u['is_banned'] %}
+                    <span class="badge-role" style="background:#fee2e2; color:#991b1b;">Забанен</span>
+                    {% if u['ban_reason'] %}
+                      <div class="ban-reason-note">{{ u['ban_reason'] }}</div>
+                    {% endif %}
+                  {% else %}
+                    <span class="badge-role" style="background:#dcfce7; color:#166534;">Активен</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="u-actions">
+                    {% if not u['is_admin'] %}
+                      {% if u['is_banned'] %}
+                        <form method="post" action="/admin/unban_user/{{ u['id'] }}" class="admin-inline">
+                          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                          <button type="submit" class="btn btn-primary btn-sm">Разбанить</button>
+                        </form>
+                      {% else %}
+                        <button type="button" class="btn btn-warning btn-sm" onclick="document.getElementById('ban-{{ u['id'] }}').classList.toggle('open')">Забанить</button>
+                      {% endif %}
+                      <form method="post" action="/admin/delete_user/{{ u['id'] }}" class="admin-inline" onsubmit="return confirm('Удалить пользователя и все его данные?');">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-danger btn-sm">Удалить</button>
+                      </form>
+                    {% endif %}
+                    {% if u['id'] != current_user['id'] %}
+                      <a href="/messages/{{ u['id'] }}" class="btn btn-outline btn-sm">Написать</a>
+                    {% endif %}
+                  </div>
+                  {% if not u['is_admin'] and not u['is_banned'] %}
+                    <form method="post" action="/admin/ban_user/{{ u['id'] }}" class="ban-pop" id="ban-{{ u['id'] }}">
+                      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                      <input type="text" name="reason" placeholder="Причина блокировки" required>
+                      <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Заблокировать пользователя?');">OK</button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <p style="padding:20px; color:var(--muted);">Пока нет зарегистрированных пользователей.</p>
+        {% endif %}
       </div>
-      <label>Тренд</label>
-      <select name="trend">
-        <option value="up">Рост</option>
-        <option value="down">Падение</option>
-        <option value="flat">Без изменений</option>
-      </select>
-      <button type="submit" class="btn btn-primary" style="margin-top:16px; width:100%">Добавить</button>
-    </form>
-  </div>
+    </details>
+  </section>
 
-  <div class="form-card" style="max-width:100%; margin:0;">
-    <h2>Загрузить документ</h2>
-    <form method="post" action="/admin/upload_document" enctype="multipart/form-data">
+  <!-- КОТИРОВКИ -->
+  <section id="market" class="admin-section">
+    <h2>Котировки рынка</h2>
+    <p class="admin-sub">Меняйте цены, изменения и тренды прямо в таблице и сохраняйте одной кнопкой. Удалить строку можно кнопкой «Удалить».</p>
+
+    {% if market_data %}
+    <form method="post" action="/admin/update_market_bulk">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <label>Название документа</label>
-      <input name="title" required placeholder="Например: Шаблон контракта">
-      <label>Краткое описание</label>
-      <textarea name="description" placeholder="Для чего этот файл..."></textarea>
-      <label>Файл (PDF, DOCX, XLSX)</label>
-      <input type="file" name="file" required style="padding:9px; border:1px solid #ccc; border-radius:10px; width:100%;">
-      <button type="submit" class="btn btn-primary" style="margin-top:16px; width:100%">Загрузить</button>
+      <div class="table-card" style="overflow-x:auto;">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Тип</th>
+              <th>Название</th>
+              <th>Цена</th>
+              <th>Изменение</th>
+              <th style="width:120px;">Тренд</th>
+              <th style="width:110px;">Действие</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in market_data %}
+            <tr>
+              <td>{{ 'Валюта' if m['type'] == 'currency' else 'Зерно' }}</td>
+              <td><strong>{{ m['name'] }}</strong></td>
+              <td><input type="text" name="price_{{ m['id'] }}" value="{{ m['price'] or '' }}" placeholder="Цена"></td>
+              <td><input type="text" name="change_{{ m['id'] }}" value="{{ m['change_val'] or '' }}" placeholder="+0,00"></td>
+              <td>
+                <select name="trend_{{ m['id'] }}">
+                  <option value="up" {% if m['trend'] == 'up' %}selected{% endif %}>up ↑</option>
+                  <option value="down" {% if m['trend'] == 'down' %}selected{% endif %}>down ↓</option>
+                  <option value="flat" {% if m['trend'] == 'flat' %}selected{% endif %}>flat →</option>
+                </select>
+              </td>
+              <td>
+                <button type="submit" name="delete_id" value="{{ m['id'] }}" class="btn btn-danger btn-sm"
+                        onclick="return confirm('Удалить котировку {{ m['name'] }}?');">Удалить</button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <button type="submit" class="btn btn-primary">Сохранить все котировки</button>
+        <span class="admin-sub" style="margin:0;">Изменения применятся ко всем строкам сразу.</span>
+      </div>
     </form>
-  </div>
+    {% else %}
+      <div class="empty" style="margin-bottom:16px;"><h3>Котировок пока нет</h3></div>
+    {% endif %}
+
+    <div class="admin-card" style="margin-top:20px;">
+      <h3 style="margin:0 0 12px; font-size:16px;">Добавить новую котировку</h3>
+      <form method="post" action="/admin/add_market">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="admin-grid-2">
+          <div>
+            <label>Тип</label>
+            <select name="type">
+              <option value="currency">Валюта</option>
+              <option value="grain">Зерно</option>
+            </select>
+          </div>
+          <div>
+            <label>Название</label>
+            <input type="text" name="name" placeholder="Например: Ячмень" required>
+          </div>
+          <div>
+            <label>Цена</label>
+            <input type="text" name="price" placeholder="9 500 ₽/т (центр)" required>
+          </div>
+          <div>
+            <label>Изменение</label>
+            <input type="text" name="change_val" placeholder="+150 ₽ или 0,0%">
+          </div>
+          <div>
+            <label>Тренд</label>
+            <select name="trend">
+              <option value="flat">flat →</option>
+              <option value="up">up ↑</option>
+              <option value="down">down ↓</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:14px;">
+          <button type="submit" class="btn btn-primary">Добавить котировку</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ДОКУМЕНТЫ -->
+  <section id="documents" class="admin-section">
+    <h2>Документы справочника ({{ documents|length }})</h2>
+    <p class="admin-sub">Файлы и шаблоны, которые видны в «Справочнике экспортёра» → «Документы».</p>
+
+    <div class="admin-card">
+      <h3 style="margin:0 0 12px; font-size:16px;">Загрузить документ</h3>
+      <form method="post" action="/admin/upload_document" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="admin-grid-2">
+          <div>
+            <label>Название документа</label>
+            <input type="text" name="title" placeholder="Шаблон договора..." required>
+          </div>
+          <div>
+            <label>Файл</label>
+            <input type="file" name="file" required accept=".doc,.docx,.pdf,.xls,.xlsx,.txt,.rtf,.odt,.csv">
+          </div>
+        </div>
+        <label>Описание</label>
+        <textarea name="description" rows="2" placeholder="Краткое описание документа"></textarea>
+        <div style="margin-top:12px;">
+          <button type="submit" class="btn btn-primary">Загрузить документ</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="table-card" style="overflow-x:auto;">
+      {% if documents %}
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Название</th>
+            <th>Описание</th>
+            <th>Файл</th>
+            <th>Загружен</th>
+            <th style="width:100px;">Действие</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in documents %}
+          <tr>
+            <td class="u-num">{{ d['id'] }}</td>
+            <td><strong>{{ d['title'] }}</strong></td>
+            <td>{{ d['description'] or '—' }}</td>
+            <td>{{ d['original_name'] or d['filename'] }}</td>
+            <td>{{ d['uploaded_at'] }}</td>
+            <td>
+              <form method="post" action="/admin/delete_document/{{ d['id'] }}" class="admin-inline"
+                    onsubmit="return confirm('Удалить документ?');">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger btn-sm">Удалить</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p style="padding:20px; color:var(--muted);">Документов пока нет.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- БАЗА ЗНАНИЙ -->
+  <section id="knowledge" class="admin-section">
+    <h2>База знаний ({{ articles|length }})</h2>
+    <p class="admin-sub">Статьи и инструкции для «Справочника экспортёра» → «База знаний».</p>
+
+    <div class="admin-card">
+      <h3 style="margin:0 0 12px; font-size:16px;">Добавить статью</h3>
+      <form method="post" action="/admin/add_article">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <label>Заголовок</label>
+        <input type="text" name="title" placeholder="Например: Как оформить СДИЗ во ФГИС Зерно" required>
+
+        <label>Краткое описание (для карточки)</label>
+        <input type="text" name="description" placeholder="Одно предложение о чём статья">
+
+        <label>Текст статьи</label>
+        <textarea name="content" rows="10" placeholder="Текст статьи. Пустые строки сохраняются." required></textarea>
+
+        <div style="margin-top:12px;">
+          <button type="submit" class="btn btn-primary">Опубликовать статью</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="table-card" style="overflow-x:auto;">
+      {% if articles %}
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Заголовок</th>
+            <th>Описание</th>
+            <th>Создана</th>
+            <th style="width:200px;">Действие</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in articles %}
+          <tr>
+            <td class="u-num">{{ a['id'] }}</td>
+            <td><strong>{{ a['title'] }}</strong></td>
+            <td>{{ a['description'] or '—' }}</td>
+            <td>{{ a['created_at'] }}</td>
+            <td>
+              <div class="u-actions">
+                <a href="/knowledge/{{ a['id'] }}" class="btn btn-outline btn-sm" target="_blank">Открыть</a>
+                <form method="post" action="/admin/delete_article/{{ a['id'] }}" class="admin-inline"
+                      onsubmit="return confirm('Удалить статью?');">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-danger btn-sm">Удалить</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p style="padding:20px; color:var(--muted);">Статей пока нет.</p>
+      {% endif %}
+    </div>
+  </section>
 </div>
 
-<div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px;">
-  <div class="news-section" style="background:#fff; padding:20px; border-radius:12px; border:1px solid #ddd;">
-    <h3>Котировки</h3>
-    {% for m in market_data %}
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #eee; padding:8px 0; gap:10px;">
-        <span>{{ m['name'] }} ({{ m['price'] }})</span>
-        <form method="post" action="/admin/delete_market/{{ m['id'] }}" style="display:inline;">
-          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-danger btn-sm">Удалить</button>
-        </form>
-      </div>
-    {% endfor %}
-  </div>
-
-  <div class="news-section" style="background:#fff; padding:20px; border-radius:12px; border:1px solid #ddd;">
-    <h3>Документы</h3>
-    {% for d in documents %}
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #eee; padding:8px 0; gap:10px;">
-        <span>{{ d['title'] }}</span>
-        <form method="post" action="/admin/delete_document/{{ d['id'] }}" style="display:inline;">
-          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-danger btn-sm">Удалить</button>
-        </form>
-      </div>
-    {% endfor %}
-  </div>
-</div>
+<script>
+  (function() {
+    if (window.location.hash === '#users') {
+      var el = document.getElementById('users');
+      if (el && el.tagName === 'DETAILS') el.open = true;
+    }
+  })();
+</script>
 {% endblock %}

@@ -1,78 +1,225 @@
 {% extends "base.html" %}
-{% block title %}{{ client['name'] }} — GrainEX{% endblock %}
+{% block title %}{{ client['name'] }} — CRM — GrainEX{% endblock %}
 {% block content %}
-<div style="margin-top:24px"><a href="/crm">← Назад к CRM</a></div>
+<style>
+  .client-view { background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow-sm); padding:24px; margin:20px 0 40px; }
+  .client-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+  .client-head h1 { margin:0 0 4px; font-size:24px; }
+  .client-sub { color:var(--muted); font-size:14px; }
+  .client-sub-small { color:#94a3b8; font-size:12px; margin-top:2px; }
+  .client-head-actions { display:flex; gap:8px; flex-wrap:wrap; }
+  .client-head-actions .btn { padding:8px 12px; font-size:13px; }
 
-<div class="detail-card" style="margin-top:16px;">
-  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
+  .client-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:18px; }
+  .crm-info { background:var(--bg); border-radius:10px; padding:12px 14px; }
+  .crm-info .label { font-size:11px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); font-weight:600; margin-bottom:4px; }
+  .crm-info .value { font-size:15px; font-weight:600; color:var(--ink); word-break:break-word; }
+  .crm-info .value a { color:var(--ink); }
+
+  .crm-status-form { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:18px; }
+  .crm-status-form label { margin:0; font-size:13px; color:var(--muted); }
+  .crm-status-form select { width:auto; min-width:200px; min-height:40px; padding:8px 36px 8px 12px; font-size:14px; }
+
+  .crm-notes { background:var(--bg); border-radius:10px; padding:14px 16px; margin-bottom:18px; white-space:pre-wrap; font-size:14px; color:#334155; }
+  .crm-notes-label { font-size:11px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); font-weight:600; margin-bottom:6px; }
+
+  .stepper { margin:24px 0; }
+  .step-form { flex:1; display:flex; margin:0; }
+  .step { width:100%; background:none; border:0; padding:0; font-family:inherit; }
+
+  /* раскрывающийся блок документов */
+  .acc { background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow-sm); overflow:hidden; margin-top:24px; }
+  .acc summary {
+    list-style:none; cursor:pointer; padding:16px 18px;
+    display:flex; align-items:center; justify-content:space-between;
+    gap:12px; font-size:16px; font-weight:700; color:var(--ink); user-select:none;
+  }
+  .acc summary::-webkit-details-marker { display:none; }
+  .acc summary::after {
+    content:''; width:10px; height:10px;
+    border-right:2px solid #64748b; border-bottom:2px solid #64748b;
+    transform:rotate(45deg); transition:transform .2s ease;
+    flex-shrink:0; margin-left:10px;
+  }
+  .acc[open] summary::after { transform:rotate(-135deg); }
+  .acc-title { display:inline-flex; align-items:center; gap:10px; }
+  .acc-count { font-size:13px; font-weight:600; color:var(--muted); background:var(--bg); border-radius:12px; padding:2px 9px; }
+  .acc-body { padding:4px 18px 18px; border-top:1px solid var(--line); }
+
+  .crm-doc-list { display:flex; flex-direction:column; gap:8px; margin:12px 0; }
+  .crm-doc-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; background:var(--bg); border-radius:10px; flex-wrap:wrap; }
+  .crm-doc-info { min-width:0; flex:1; }
+  .crm-doc-title { font-weight:700; font-size:14px; color:var(--ink); }
+  .crm-doc-meta { font-size:12px; color:var(--muted); margin-top:2px; word-break:break-word; }
+  .crm-doc-actions { display:flex; gap:6px; align-items:center; }
+  .crm-doc-actions .btn { padding:6px 10px; font-size:12px; }
+
+  .crm-doc-form { margin-top:14px; padding-top:14px; border-top:1px dashed var(--line); }
+  .crm-doc-form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .crm-doc-form-row label { margin-top:0; }
+  @media (max-width: 640px) {
+    .crm-doc-form-row { grid-template-columns:1fr; }
+    .client-view { padding:18px 16px; }
+  }
+</style>
+
+<div style="margin-top:24px"><a href="/crm">← К списку клиентов</a></div>
+
+{% set ca = client['created_at'] or '' %}
+{% set ca_fmt = (ca[8:10] ~ '.' ~ ca[5:7] ~ '.' ~ ca[0:4]) if ca|length >= 10 else ca %}
+
+<div class="client-view">
+  <div class="client-head">
     <div>
-      <h1 style="margin:0 0 8px;">{{ client['name'] }}</h1>
-      <div class="card-meta" style="font-size:16px; margin-bottom:12px;">
-        🏢 <strong>{{ client['company'] or '—' }}</strong>
-      </div>
+      <h1>{{ client['name'] }}</h1>
+      {% if client['company'] %}<div class="client-sub">{{ client['company'] }}</div>{% endif %}
+      {% if ca_fmt %}<div class="client-sub-small">Добавлен {{ ca_fmt }}</div>{% endif %}
     </div>
-    <div>
-      {% if client['status'] == 'new' %}
-        <span class="chip" style="background:#e0f2fe; color:#0284c7; font-size:13px; padding:4px 10px;">Новый</span>
-      {% elif client['status'] == 'in_progress' %}
-        <span class="chip" style="background:#fef3c7; color:#d97706; font-size:13px; padding:4px 10px;">В работе</span>
-      {% elif client['status'] == 'callback' %}
-        <span class="chip" style="background:#f3e8ff; color:#9333ea; font-size:13px; padding:4px 10px;">Перезвонить</span>
-      {% elif client['status'] == 'failed' %}
-        <span class="chip" style="background:#fee2e2; color:#dc2626; font-size:13px; padding:4px 10px;">Не договорились</span>
-      {% else %}
-        <span class="chip" style="background:#d1fae5; color:#059669; font-size:13px; padding:4px 10px;">Договорились</span>
-      {% endif %}
-    </div>
-  </div>
-
-  <div class="detail-grid">
-    <div class="detail-item">
-      <div class="label">Телефон</div>
-      <div class="value"><a href="tel:{{ client['phone'] }}">{{ client['phone'] or '—' }}</a></div>
-    </div>
-    <div class="detail-item">
-      <div class="label">Email</div>
-      <div class="value" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
-        <a href="mailto:{{ client['email'] }}" style="word-break: break-all;">{{ client['email'] or '—' }}</a>
-        {% if client['email'] %}
-          <a href="mailto:{{ client['email'] }}" target="_blank" class="btn btn-primary btn-sm" style="padding: 4px 10px; font-size: 12px; white-space: nowrap; border-radius: 6px;">Отправить КП</a>
-        {% endif %}
-      </div>
-    </div>
-    <div class="detail-item">
-      <div class="label">Добавлен</div>
-      <div class="value">{{ client['created_at'][:10] }}</div>
-    </div>
-  </div>
-
-  <h3 style="margin-top:32px; margin-bottom:8px;">Этап сделки</h3>
-
-  {% set stages = ['lead','negotiation','contract','shipping','closed'] %}
-  <div class="stepper">
-    {% for code, label in [('lead','Лид'),('negotiation','Переговоры'),('contract','Договор'),('shipping','Отгрузка'),('closed','Закрыто')] %}
-      <form method="POST" action="/crm/update_deal_stage/{{ client['id'] }}/{{ code }}" style="flex:1; display:flex;">
+    <div class="client-head-actions">
+      <a href="/crm/edit_client/{{ client['id'] }}" class="btn btn-outline">✏️ Редактировать</a>
+      <form method="post" action="/crm/delete_client/{{ client['id'] }}" class="inline-form"
+            onsubmit="return confirm('Удалить клиента и все его документы?');">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-        <button type="submit"
-          class="step {% if client['deal_stage'] == code %}active{% elif loop.index0 < stages.index(client['deal_stage']) %}completed{% endif %}"
-          style="background:none; border:0; padding:0; font:inherit; cursor:pointer; width:100%;">
-          <div class="step-circle">{{ loop.index }}</div>
-          <div class="step-label">{{ label }}</div>
+        <button type="submit" class="btn btn-danger">🗑️ Удалить</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="client-grid">
+    <div class="crm-info">
+      <div class="label">Телефон</div>
+      <div class="value">
+        {% if client['phone'] %}<a href="tel:{{ client['phone'] }}">{{ client['phone'] }}</a>{% else %}—{% endif %}
+      </div>
+    </div>
+    <div class="crm-info">
+      <div class="label">Email</div>
+      <div class="value">
+        {% if client['email'] %}<a href="mailto:{{ client['email'] }}">{{ client['email'] }}</a>{% else %}—{% endif %}
+      </div>
+    </div>
+    <div class="crm-info">
+      <div class="label">Статус связи</div>
+      <div class="value">
+        {% set status_labels = {'new':'Новый','in_progress':'В работе','callback':'Перезвонить','failed':'Отказ','agreed':'Договорились'} %}
+        {{ status_labels.get(client['status'] or 'new', client['status'] or 'new') }}
+      </div>
+    </div>
+    <div class="crm-info">
+      <div class="label">Этап сделки</div>
+      <div class="value">
+        {% set stage_labels = {'lead':'Лид','negotiation':'Переговоры','contract':'Контракт','shipping':'Отгрузка','closed':'Закрыта'} %}
+        {{ stage_labels.get(client['deal_stage'] or 'lead', client['deal_stage'] or 'lead') }}
+      </div>
+    </div>
+  </div>
+
+  <form method="post" action="/crm/update_client_status/{{ client['id'] }}" class="crm-status-form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Изменить статус связи:</label>
+    <select name="status" onchange="this.form.submit()">
+      <option value="new" {% if (client['status'] or 'new') == 'new' %}selected{% endif %}>Новый</option>
+      <option value="in_progress" {% if client['status'] == 'in_progress' %}selected{% endif %}>В работе</option>
+      <option value="callback" {% if client['status'] == 'callback' %}selected{% endif %}>Перезвонить</option>
+      <option value="failed" {% if client['status'] == 'failed' %}selected{% endif %}>Отказ</option>
+      <option value="agreed" {% if client['status'] == 'agreed' %}selected{% endif %}>Договорились</option>
+    </select>
+  </form>
+
+  {% set stages = [('lead','Лид'),('negotiation','Переговоры'),('contract','Контракт'),('shipping','Отгрузка'),('closed','Закрыта')] %}
+  {% set current_stage = client['deal_stage'] or 'lead' %}
+  {% set ns = namespace(current_idx=0) %}
+  {% for sk, sl in stages %}
+    {% if sk == current_stage %}{% set ns.current_idx = loop.index0 %}{% endif %}
+  {% endfor %}
+
+  <div class="stepper">
+    {% for stage_key, stage_label in stages %}
+      {% set idx = loop.index0 %}
+      <form method="post" action="/crm/update_deal_stage/{{ client['id'] }}/{{ stage_key }}" class="step-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button type="submit" class="step {% if stage_key == current_stage %}active{% elif idx < ns.current_idx %}completed{% endif %}">
+          <span class="step-circle">{{ loop.index }}</span>
+          <span class="step-label">{{ stage_label }}</span>
         </button>
       </form>
     {% endfor %}
   </div>
 
-  <h3 style="margin-top:24px; margin-bottom:8px;">Заметки</h3>
-  <div class="detail-description" style="min-height:80px;">{{ client['notes'] or '—' }}</div>
+  {% if client['notes'] %}
+    <div class="crm-notes">
+      <div class="crm-notes-label">Заметки</div>
+      {{ client['notes'] }}
+    </div>
+  {% endif %}
 
-  <div style="margin-top:24px; padding-top:24px; border-top:1px solid #e5e7eb; display:flex; gap:10px; flex-wrap:wrap;">
-    <a href="/crm/edit_client/{{ client['id'] }}" class="btn btn-warning">✏️ Редактировать</a>
+  <details class="acc" id="deal-docs">
+    <summary>
+      <span class="acc-title">📎 Документы по сделке <span class="acc-count">{{ docs|length }}</span></span>
+    </summary>
+    <div class="acc-body">
+      {% if docs %}
+        <div class="crm-doc-list">
+          {% for d in docs %}
+            <div class="crm-doc-row">
+              <div class="crm-doc-info">
+                <div class="crm-doc-title">{{ d['title'] }}</div>
+                <div class="crm-doc-meta">
+                  {% if d['doc_type'] %}{{ d['doc_type'] }} · {% endif %}
+                  {{ d['original_name'] or d['filename'] }} · {{ d['uploaded_at'] }}
+                </div>
+              </div>
+              <div class="crm-doc-actions">
+                <a href="/crm/doc/{{ d['id'] }}/download" class="btn btn-outline btn-sm">⬇️ Скачать</a>
+                <form method="post" action="/crm/doc/{{ d['id'] }}/delete" class="inline-form"
+                      onsubmit="return confirm('Удалить документ?');">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-danger btn-sm">🗑️</button>
+                </form>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p style="color:var(--muted); font-size:14px; margin:12px 0;">Документов пока нет.</p>
+      {% endif %}
 
-    <form method="POST" action="/crm/delete_client/{{ client['id'] }}" style="display:inline;" onsubmit="return confirm('Удалить?');">
-      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <button type="submit" class="btn btn-outline" style="color: var(--muted); border-color: var(--line);">🗑️ Удалить</button>
-    </form>
-  </div>
+      <form method="post" action="/crm/client/{{ client['id'] }}/upload_doc" enctype="multipart/form-data" class="crm-doc-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="crm-doc-form-row">
+          <div>
+            <label>Название документа</label>
+            <input type="text" name="title" placeholder="Например: Договор №1" required>
+          </div>
+          <div>
+            <label>Тип</label>
+            <select name="doc_type">
+              <option value="">Не указан</option>
+              <option value="Договор">Договор</option>
+              <option value="Спецификация">Спецификация</option>
+              <option value="Счёт / УПД">Счёт / УПД</option>
+              <option value="СДИЗ">СДИЗ</option>
+              <option value="Сертификат качества">Сертификат качества</option>
+              <option value="Прочее">Прочее</option>
+            </select>
+          </div>
+        </div>
+        <label>Файл</label>
+        <input type="file" name="file" required accept=".doc,.docx,.pdf,.xls,.xlsx,.txt,.rtf,.odt,.csv">
+        <div style="margin-top:10px;">
+          <button type="submit" class="btn btn-primary btn-sm">Загрузить документ</button>
+        </div>
+      </form>
+    </div>
+  </details>
 </div>
+
+<script>
+  (function() {
+    if (window.location.hash === '#deal-docs') {
+      var el = document.getElementById('deal-docs');
+      if (el && el.tagName === 'DETAILS') el.open = true;
+    }
+  })();
+</script>
 {% endblock %}
